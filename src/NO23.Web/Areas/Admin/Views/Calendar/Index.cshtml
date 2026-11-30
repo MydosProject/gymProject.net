@@ -180,6 +180,14 @@
                     <small>Erteleme ve iptalde ders hakkı korunur. Tamamlandı veya katılmadı işlemi bir ders hakkı düşer.</small>
                     <button class="btn btn-dark btn-sm mt-2">Kaydet</button>
                 </form></details>}
+                @if(personalSession.Status is PersonalTrainingSessionStatus.Completed or PersonalTrainingSessionStatus.NoShow){<details><summary>Sonucu düzelt</summary>
+                <form data-submit-once asp-action="UpdatePersonal" method="post"><input type="hidden" name="IncludeCompleted" value="@Model.IncludeCompleted.ToString().ToLowerInvariant()" /><input type="hidden" name="FilterMemberId" value="@Model.MemberId" /><input type="hidden" name="FilterTrainerId" value="@Model.TrainerId" />
+                    <input name="Id" type="hidden" value="@personalSession.Id" /><input name="TrainerId" type="hidden" value="@personalSession.TrainerId" /><input name="Week" type="hidden" value="@Model.Week.ToString("yyyy-MM-dd")" />
+                    <label>Doğru sonuç<select name="Status" class="form-select">@if(personalSession.Status!=PersonalTrainingSessionStatus.Completed){<option value="Completed">Tamamlandı</option>}@if(personalSession.Status!=PersonalTrainingSessionStatus.NoShow){<option value="NoShow">Katılmadı</option>}<option value="Cancelled">İptal edildi (hak iade edilir)</option></select></label>
+                    <label>Not<textarea name="Note" maxlength="600" class="form-control" placeholder="Örn. antrenör gelemedi, ders yapılmadı"></textarea></label>
+                    <small>Ders yapılmadıysa "İptal edildi" seçin; düşen hak üyeye iade edilir. Tamamlandı ve katılmadı arasında geçişte hak değişmez.</small>
+                    <button class="btn btn-dark btn-sm mt-2">Sonucu düzelt</button>
+                </form></details>}
             </article>
         }
         </div>

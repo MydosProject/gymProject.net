@@ -2,13 +2,14 @@
 @using NO23.Web.Services
 @model NO23.Web.ViewModels.Member.MembershipRenewalViewModel
 @{
-    ViewData["Title"] = "Üyelik Yenileme";
+    // A brand-new member lands here to pay for the package they chose; "renewal" would be wrong for them.
+    ViewData["Title"] = Model.ActivationPending ? "Üyeliğini Tamamla" : "Üyelik Yenileme";
     var culture = CultureInfo.GetCultureInfo("tr-TR");
     var active = Model.MembershipEndsAtUtc > DateTime.UtcNow;
 }
 <section class="container py-5" style="max-width:980px">
     <p class="text-uppercase small">NO23 üyelik</p>
-    <h1>Paket satın al / yenile</h1>
+    <h1>@(Model.ActivationPending ? "Üyeliğini tamamla" : "Paket satın al / yenile")</h1>
     <p>Mevcut paket: <strong>@Model.CurrentPackageName</strong></p>
     @if (Model.Credits is not null) { <partial name="/Views/Shared/_LessonCreditSummary.cshtml" model="Model.Credits" /> }
     @if (Model.MembershipEndsAtUtc is { } end)

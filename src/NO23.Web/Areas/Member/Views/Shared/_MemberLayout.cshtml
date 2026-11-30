@@ -1,8 +1,15 @@
+@inject Microsoft.AspNetCore.Identity.UserManager<NO23.Web.Domain.Entities.ApplicationUser> MemberUserManager
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
     var pageTitle = ViewData["Title"]?.ToString() ?? "Üye Paneli";
-    var userName = User.Identity?.Name ?? "NO23 Üyesi";
+    // Show the member's own name; members added without an e-mail have a generated
+    // login name ("member-…") that must never appear on screen.
+    var appUser = await MemberUserManager.GetUserAsync(User);
+    var fullName = $"{appUser?.FirstName} {appUser?.LastName}".Trim();
+    var userName = !string.IsNullOrWhiteSpace(fullName) ? fullName
+        : !string.IsNullOrWhiteSpace(appUser?.Email) ? appUser.Email
+        : "NO23 Üyesi";
     var userInitial = string.IsNullOrWhiteSpace(userName)
         ? "N"
         : userName.Trim()[0].ToString().ToUpperInvariant();

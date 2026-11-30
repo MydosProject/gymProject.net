@@ -367,7 +367,7 @@
                         </strong>
 
                         <p>
-                            Planlanan grup dersleri
+                            Planlanan grup ve birebir dersler
                             burada görüntülenecek.
                         </p>
 
@@ -410,8 +410,7 @@
                                 <td data-label="Tarih">
 
                                     <strong>
-                                        @(session.StartsAtUtc
-                                            .ToLocalTime()
+                                        @(NO23.Web.Services.ClubTime.ToLocal(session.StartsAtUtc)
                                             .ToString(
                                                 "dd.MM.yyyy HH:mm"))
                                     </strong>
@@ -428,9 +427,16 @@
 
                                 <td data-label="Rezervasyon">
 
-                                    @session.ReservedCount
-                                    /
-                                    @session.Capacity
+                                    @if (session.IsPersonal)
+                                    {
+                                        <span>Birebir</span>
+                                    }
+                                    else
+                                    {
+                                        @session.ReservedCount
+                                        <text>/</text>
+                                        @session.Capacity
+                                    }
 
                                 </td>
 

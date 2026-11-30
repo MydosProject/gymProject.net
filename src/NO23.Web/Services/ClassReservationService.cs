@@ -26,9 +26,11 @@ public class ClassReservationService(ApplicationDbContext dbContext)
 
     private static readonly TimeSpan CancellationWindow = TimeSpan.FromHours(2);
 
-    public Task<ReservationResult> ReserveAsync(string userId, int classSessionId) => RunAsync(() => ReserveCoreAsync(userId, classSessionId));
+    // byStaff: an admin adds the member, so messages speak about the member instead of to them.
+    public Task<ReservationResult> ReserveAsync(string userId, int classSessionId, bool byStaff = false) =>
+        RunAsync(() => ReserveCoreAsync(userId, classSessionId, byStaff));
 
-    private async Task<ReservationResult> ReserveCoreAsync(string userId, int classSessionId)
+    private async Task<ReservationResult> ReserveCoreAsync(string userId, int classSessionId, bool byStaff)
     {
         var profile = await dbContext.MemberProfiles
             .Include(member => member.MembershipPackage)
@@ -44,7 +46,9 @@ public class ClassReservationService(ApplicationDbContext dbContext)
             await dbContext.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"ClassSessions\" SET \"UpdatedAtUtc\" = \"UpdatedAtUtc\" WHERE \"Id\" = {classSessionId}");
 
         if (!MemberPackageEntitlement.IsActive(profile, DateTime.UtcNow))
-            return ReservationResult.Fail("Üyeliğin sona ermiş. Yeni paket satın alarak ders rezervasyonu yapabilirsin.");
+            return ReservationResult.Fail(byStaff
+                ? "Üyenin üyeliği sona ermiş. Derse eklemek için önce paketini yenileyin."
+                : "Üyeliğin sona ermiş. Yeni paket satın alarak ders rezervasyonu yapabilirsin.");
 
         var session = await dbContext.ClassSessions
             .Include(classSession => classSession.GroupClass)
@@ -57,10 +61,12 @@ public class ClassReservationService(ApplicationDbContext dbContext)
         }
 
         if (profile.MembershipStartsAtUtc is { } starts && session.StartsAtUtc < starts)
-            return ReservationResult.Fail("Bu ders, paketinin başlangıç tarihinden önce. Paket dönemi içinden bir ders seçebilirsin.");
+            return ReservationResult.Fail(byStaff
+                ? "Bu ders, üyenin paket başlangıç tarihinden önce."
+                : "Bu ders, paketinin başlangıç tarihinden önce. Paket dönemi içinden bir ders seçebilirsin.");
 
         if (!MemberPackageEntitlement.IsActive(profile, session.StartsAtUtc))
-            return ReservationResult.Fail("Bu ders tarihinde üyeliğin aktif olmayacak.");
+            return ReservationResult.Fail(byStaff ? "Bu ders tarihinde üyenin üyeliği aktif olmayacak." : "Bu ders tarihinde üyeliğin aktif olmayacak.");
 
         if (!ClassSessionLifecycle.IsReservationOpen(
                 session.Status,
@@ -78,7 +84,7 @@ public class ClassReservationService(ApplicationDbContext dbContext)
 
         if (existingReservation?.Status == ClassReservationStatus.Reserved)
         {
-            return ReservationResult.Fail("Bu derse zaten rezervasyonun var.");
+            return ReservationResult.Fail(byStaff ? "Üye bu derse zaten kayıtlı." : "Bu derse zaten rezervasyonun var.");
         }
 
         var activeReservationCount = session.Reservations.Count(reservation =>
@@ -94,10 +100,12 @@ public class ClassReservationService(ApplicationDbContext dbContext)
             return ReservationResult.Fail("Grup dersinin hak kategorisi yönetici tarafından düzeltilmeli.");
         var creditService = new CategoryCreditService(dbContext);
         var allocation = await creditService.PrepareAsync(profile, true);
-        if (allocation.Error is not null) return ReservationResult.Fail(allocation.Error);
+        if (allocation.Error is not null) return ReservationResult.Fail(byStaff ? $"Üye derse eklenemiyor: {allocation.Error}" : allocation.Error);
         var account = allocation.Accounts.Single(x => x.Category == session.GroupClass.CreditCategory);
         if (!account.IsUnlimited && account.Remaining <= 0)
-            return ReservationResult.Fail($"{session.GroupClass.CreditCategory.GetDisplayName()} ders hakkın bulunmuyor. Başka kategorinin hakkı kullanılamaz.");
+            return ReservationResult.Fail(byStaff
+                ? $"Üyenin {session.GroupClass.CreditCategory.GetDisplayName()} ders hakkı bulunmuyor. Başka kategorinin hakkı kullanılamaz."
+                : $"{session.GroupClass.CreditCategory.GetDisplayName()} ders hakkın bulunmuyor. Başka kategorinin hakkı kullanılamaz.");
         if (account.MonthlyLimit is { } monthlyLimit)
         {
             var local = ClubTime.ToLocal(session.StartsAtUtc);
@@ -110,7 +118,9 @@ public class ClassReservationService(ApplicationDbContext dbContext)
                 x.ClassSession.StartsAtUtc >= monthStart && x.ClassSession.StartsAtUtc < monthEnd &&
                 (!profile.MembershipStartsAtUtc.HasValue || x.ClassSession.StartsAtUtc >= profile.MembershipStartsAtUtc) &&
                 (!profile.MembershipEndsAtUtc.HasValue || x.ClassSession.StartsAtUtc < profile.MembershipEndsAtUtc));
-            if (count >= monthlyLimit) return ReservationResult.Fail("Bu kategorinin aylık ders sınırı dolu.");
+            if (count >= monthlyLimit) return ReservationResult.Fail(byStaff
+                ? $"Üyenin {session.GroupClass.CreditCategory.GetDisplayName()} aylık ders sınırı dolu."
+                : "Bu kategorinin aylık ders sınırı dolu.");
         }
 
         if (existingReservation is null)

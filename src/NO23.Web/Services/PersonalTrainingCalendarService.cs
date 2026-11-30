@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NO23.Web.Data;
 using NO23.Web.Domain.Entities;
 using NO23.Web.Domain.Enums;
+using NO23.Web.Extensions;
 using NO23.Web.ViewModels.TrainerPanel;
 
 namespace NO23.Web.Services;
@@ -47,6 +48,7 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
                 RecurrenceId = recurrenceIds[ClubTime.ToLocal(start).DayOfWeek],
                 DurationMinutes = input.DurationMinutes, Note = input.Note?.Trim()
             }));
+            await AssignTrainerIfMissingAsync(input.MemberProfileId, trainerId);
             await dbContext.SaveChangesAsync();
             if (transaction is not null) await transaction.CommitAsync();
             return (true, $"{plan.LessonCount} birebir ders haftalık programa eklendi. {plan.Message}");
@@ -158,12 +160,8 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
         if (entitlementError is not null)
             return (false, entitlementError);
 
-        var endsAtUtc = startsAtUtc.AddMinutes(durationMinutes);
-        const string busy = "Bu saat aralığında başka bir ders veya ön görüşme bulunuyor.";
-        if (await PersonalSlotErrorAsync(trainerId, memberProfileId, startsAtUtc, durationMinutes, null, busy) is { } slotError)
+        if (await SlotConflictAsync(trainerId, memberProfileId, startsAtUtc, durationMinutes, null) is { } slotError)
             return (false, slotError);
-        if (await HasGroupConflictAsync(trainerId, startsAtUtc, endsAtUtc))
-            return (false, busy);
 
         dbContext.PersonalTrainingSessions.Add(new PersonalTrainingSession
         {
@@ -175,9 +173,22 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             DurationMinutes = durationMinutes,
             Note = note?.Trim()
         });
+        await AssignTrainerIfMissingAsync(memberProfileId, trainerId);
         await dbContext.SaveChangesAsync();
         if (transaction is not null) await transaction.CommitAsync();
         return (true, "Ders takvime eklendi.");
+    }
+
+    // A member who gets one-to-one lessons with a trainer and has no trainer yet is assigned
+    // to that trainer, so the trainer sees them under "Üyelerim" and can message them.
+    // An existing assignment is never changed.
+    private async Task AssignTrainerIfMissingAsync(int memberProfileId, int trainerId)
+    {
+        var member = await dbContext.MemberProfiles.FindAsync(memberProfileId);
+        if (member is not null && member.AssignedTrainerId is null)
+        {
+            member.AssignedTrainerId = trainerId;
+        }
     }
 
     public async Task<(bool Succeeded, string Message)> ChangeStatusAsync(
@@ -208,7 +219,19 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
         if (session is null)
             return (false, "Ders bulunamadı.");
         if (session.Status != PersonalTrainingSessionStatus.Scheduled)
-            return (false, "Sonuçlandırılmış bir ders yeniden değiştirilemez.");
+        {
+            // A finished lesson's result can be corrected within the current package period.
+            if (!PersonalTrainingSessionFinalizer.CanCorrect(session.Status, status))
+                return (false, "Sonuçlandırılmış bir ders yeniden değiştirilemez.");
+            if (session.LessonAccount is { } account && account.PeriodId != session.MemberProfile.LessonPeriodId)
+                return (false, "Eski paket dönemine ait dersin sonucu değiştirilemez.");
+            PersonalTrainingSessionFinalizer.Correct(session, status, changedByUserId, note, DateTime.UtcNow);
+            await dbContext.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
+            return (true, status == PersonalTrainingSessionStatus.Cancelled
+                ? "Ders sonucu \"İptal\" olarak düzeltildi; ders hakkı iade edildi."
+                : $"Ders sonucu \"{status.GetDisplayName()}\" olarak düzeltildi; ders hakkı değişmedi.");
+        }
 
         var previousStart = session.StartsAtUtc;
         var historyStatus = status;
@@ -232,12 +255,8 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             if (entitlementError is not null)
                 return (false, entitlementError);
 
-            var newEnd = postponedStartsAtUtc.Value.AddMinutes(duration);
-            const string busy = "Yeni saat aralığında başka bir ders veya ön görüşme bulunuyor.";
-            if (await PersonalSlotErrorAsync(trainerId, session.MemberProfileId, postponedStartsAtUtc.Value, duration, session.Id, busy) is { } slotError)
+            if (await SlotConflictAsync(trainerId, session.MemberProfileId, postponedStartsAtUtc.Value, duration, session.Id) is { } slotError)
                 return (false, slotError);
-            if (await HasGroupConflictAsync(trainerId, postponedStartsAtUtc.Value, newEnd))
-                return (false, busy);
 
             if (session.RecurrenceId is null)
             {
@@ -285,9 +304,9 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             ? "Ders ertelendi; ders hakkı düşülmedi." : "Ders durumu güncellendi.");
     }
     // A member never has two lessons at once. The trainer may, but only for a duet
-    // (see DuetLessons). Returns null when the one-to-one slot is free.
-    private async Task<string?> PersonalSlotErrorAsync(int trainerId, int memberProfileId, DateTime start,
-        int durationMinutes, int? excludedSessionId, string busyMessage)
+    // (see DuetLessons). Returns null when the slot is free, otherwise what is in the way and when.
+    private async Task<string?> SlotConflictAsync(int trainerId, int memberProfileId, DateTime start,
+        int durationMinutes, int? excludedSessionId)
     {
         var end = start.AddMinutes(durationMinutes);
         var excluded = excludedSessionId ?? 0;
@@ -295,23 +314,47 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             .Where(item => item.Id != excluded && (item.TrainerId == trainerId || item.MemberProfileId == memberProfileId) &&
                 item.Status == PersonalTrainingSessionStatus.Scheduled &&
                 item.StartsAtUtc < end && item.StartsAtUtc.AddMinutes(item.DurationMinutes) > start)
-            .Select(item => new { item.MemberProfileId, item.StartsAtUtc, item.DurationMinutes })
+            .OrderBy(item => item.StartsAtUtc)
+            .Select(item => new
+            {
+                item.MemberProfileId, item.StartsAtUtc, item.DurationMinutes,
+                TrainerName = item.Trainer.FirstName + " " + item.Trainer.LastName,
+                MemberName = (item.MemberProfile.ApplicationUser.FirstName ?? "") + " " + (item.MemberProfile.ApplicationUser.LastName ?? "")
+            })
             .ToListAsync();
-        if (overlapping.Count == 0) return null;
-        if (overlapping.Any(item => item.MemberProfileId == memberProfileId)) return busyMessage;
+        if (overlapping.FirstOrDefault(item => item.MemberProfileId == memberProfileId) is { } own)
+            return CalendarConflictText.MemberLesson(own.StartsAtUtc, own.DurationMinutes, own.TrainerName);
+        if (overlapping.Count > 0)
+        {
+            var duetMembers = await DuetLessons.MemberIdsAsync(dbContext,
+                overlapping.Select(item => item.MemberProfileId).Append(memberProfileId));
+            var memberIsDuet = duetMembers.Contains(memberProfileId);
+            var lesson = new DuetLessons.Lesson(memberProfileId, start, durationMinutes, memberIsDuet);
+            var others = overlapping.Select(item => new DuetLessons.Lesson(item.MemberProfileId, item.StartsAtUtc,
+                item.DurationMinutes, duetMembers.Contains(item.MemberProfileId))).ToList();
+            if (!DuetLessons.CanShareTrainer(lesson, others))
+            {
+                var first = overlapping[0];
+                return $"{CalendarConflictText.TrainerLesson(first.StartsAtUtc, first.DurationMinutes, first.MemberName)} {DuetLessons.SharingRule(memberIsDuet)}";
+            }
+        }
 
-        var duetMembers = await DuetLessons.MemberIdsAsync(dbContext,
-            overlapping.Select(item => item.MemberProfileId).Append(memberProfileId));
-        var memberIsDuet = duetMembers.Contains(memberProfileId);
-        var lesson = new DuetLessons.Lesson(memberProfileId, start, durationMinutes, memberIsDuet);
-        var others = overlapping.Select(item => new DuetLessons.Lesson(item.MemberProfileId, item.StartsAtUtc,
-            item.DurationMinutes, duetMembers.Contains(item.MemberProfileId))).ToList();
-        return DuetLessons.CanShareTrainer(lesson, others) ? null : DuetLessons.TrainerBusyMessage(memberIsDuet);
+        var group = await dbContext.ClassSessions.AsNoTracking()
+            .Where(x => x.GroupClass.IsActive && x.GroupClass.TrainerId == trainerId &&
+                x.Status == ClassSessionStatus.Scheduled && x.StartsAtUtc < end &&
+                x.StartsAtUtc.AddMinutes(x.GroupClass.DurationMinutes) > start)
+            .OrderBy(x => x.StartsAtUtc)
+            .Select(x => new { x.StartsAtUtc, x.GroupClass.DurationMinutes, x.GroupClass.Name })
+            .FirstOrDefaultAsync();
+        if (group is not null)
+            return CalendarConflictText.TrainerGroupClass(group.StartsAtUtc, group.DurationMinutes, group.Name);
+
+        var appointment = await dbContext.AppointmentRequests.AsNoTracking()
+            .Where(x => x.ScheduledTrainerId == trainerId && x.ScheduleStatus == AppointmentScheduleStatus.Scheduled &&
+                x.ScheduledAtUtc < end && x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > start)
+            .OrderBy(x => x.ScheduledAtUtc)
+            .Select(x => new { x.ScheduledAtUtc, x.DurationMinutes })
+            .FirstOrDefaultAsync();
+        return appointment is null ? null : CalendarConflictText.Appointment(appointment.ScheduledAtUtc!.Value, appointment.DurationMinutes);
     }
-
-    private async Task<bool> HasGroupConflictAsync(int trainerId, DateTime start, DateTime end) =>
-        await TrainerScheduleGuard.HasAppointmentAsync(dbContext, trainerId, start, end) ||
-        await dbContext.ClassSessions.AnyAsync(x => x.GroupClass.IsActive && x.GroupClass.TrainerId == trainerId &&
-            x.Status == ClassSessionStatus.Scheduled && x.StartsAtUtc < end &&
-            x.StartsAtUtc.AddMinutes(x.GroupClass.DurationMinutes) > start);
 }

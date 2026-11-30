@@ -144,7 +144,7 @@ public class CalendarController(ApplicationDbContext db, PersonalTrainingCalenda
     public async Task<IActionResult> AddParticipant(int sessionId, int memberId, DateTime? week, int? filterMemberId = null, int? filterTrainerId = null, bool includeCompleted = false)
     {
         var userId = await db.MemberProfiles.Where(x => x.Id == memberId).Select(x => x.ApplicationUserId).FirstOrDefaultAsync();
-        var result = userId is null ? ReservationResult.Fail("Üye bulunamadı.") : await reservations.ReserveAsync(userId, sessionId);
+        var result = userId is null ? ReservationResult.Fail("Üye bulunamadı.") : await reservations.ReserveAsync(userId, sessionId, byStaff: true);
         TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? "Katılımcı eklendi; ders hakkı güncellendi." : result.ErrorMessage;
         return RedirectToAction(nameof(Index), new { week = (week ?? ClubTime.Now).ToString("yyyy-MM-dd"), trainerId = filterTrainerId, memberId = filterMemberId, includeCompleted });
     }

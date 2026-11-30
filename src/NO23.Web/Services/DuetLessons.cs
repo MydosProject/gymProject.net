@@ -32,7 +32,8 @@ public static class DuetLessons
             overlapping.All(other => other.IsDuet && other.MemberId != lesson.MemberId &&
                 other.Start == lesson.Start && other.Duration == lesson.Duration));
 
-    public static string TrainerBusyMessage(bool memberIsDuet) => memberIsDuet
-        ? "Antrenörün bu saatte başka bir birebir dersi var. Düet dersi için diğer üyenin de DÜET paketinde olması ve dersin aynı saatte, aynı sürede olması gerekir (en fazla 2 kişi)."
-        : "Antrenörün bu saatte başka bir birebir dersi var. Aynı saatte iki üyeye ders ancak ikisi de DÜET paketindeyse verilebilir.";
+    // Appended to a specific "the trainer has a lesson with X at …" message.
+    public static string SharingRule(bool memberIsDuet) => memberIsDuet
+        ? "Düet dersi için diğer üyenin de DÜET paketinde olması ve dersin aynı saatte, aynı sürede olması gerekir (en fazla 2 kişi)."
+        : "Aynı saatte iki üyeye ders ancak ikisi de DÜET paketindeyse verilebilir.";
 }

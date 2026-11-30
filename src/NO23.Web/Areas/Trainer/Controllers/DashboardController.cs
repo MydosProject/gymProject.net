@@ -55,15 +55,16 @@ public class DashboardController(ApplicationDbContext dbContext)
                     request.Status ==
                     PersonalTrainingRequestStatus.Pending);
 
+        // Every planned one-to-one lesson on the trainer's calendar, however it was created
+        // (admin or trainer calendar, weekly program or an accepted member request).
         var upcomingPersonalTrainingCount =
-            await dbContext.PersonalTrainingRequests
+            await dbContext.PersonalTrainingSessions
                 .AsNoTracking()
-                .CountAsync(request =>
-                    request.TrainerId == trainer.Id &&
-                    request.Status ==
-                    PersonalTrainingRequestStatus.Scheduled &&
-                    request.ScheduledAtUtc != null &&
-                    request.ScheduledAtUtc >= nowUtc);
+                .CountAsync(session =>
+                    session.TrainerId == trainer.Id &&
+                    (session.Status == PersonalTrainingSessionStatus.Scheduled ||
+                        session.Status == PersonalTrainingSessionStatus.Postponed) &&
+                    session.StartsAtUtc >= nowUtc);
 
         var activeGroupClassCount =
             await dbContext.GroupClasses
@@ -190,6 +191,27 @@ public class DashboardController(ApplicationDbContext dbContext)
                 })
                 .ToListAsync();
 
+        var personalRows = await dbContext.PersonalTrainingSessions
+            .AsNoTracking()
+            .Where(session =>
+                session.TrainerId == trainer.Id &&
+                (session.Status == PersonalTrainingSessionStatus.Scheduled ||
+                    session.Status == PersonalTrainingSessionStatus.Postponed) &&
+                session.StartsAtUtc >= nowUtc)
+            .OrderBy(session => session.StartsAtUtc)
+            .Take(5)
+            .Select(session => new
+            {
+                session.Id,
+                session.StartsAtUtc,
+                session.DurationMinutes,
+                session.Status,
+                FirstName = session.MemberProfile.ApplicationUser.FirstName,
+                LastName = session.MemberProfile.ApplicationUser.LastName
+            })
+            .ToListAsync();
+
+        // Group classes and one-to-one lessons together, soonest first.
         var upcomingSessions = sessionRows
             .Select(session =>
                 new TrainerClassSessionListItemViewModel
@@ -205,6 +227,20 @@ public class DashboardController(ApplicationDbContext dbContext)
                     StatusDisplayName =
                         session.Status.GetDisplayName()
                 })
+            .Concat(personalRows.Select(session =>
+                new TrainerClassSessionListItemViewModel
+                {
+                    SessionId = session.Id,
+                    IsPersonal = true,
+                    ClassName = $"Birebir · {$"{session.FirstName} {session.LastName}".Trim()}",
+                    StartsAtUtc = session.StartsAtUtc,
+                    DurationMinutes = session.DurationMinutes,
+                    Capacity = 1,
+                    ReservedCount = 1,
+                    StatusDisplayName = session.Status.GetDisplayName()
+                }))
+            .OrderBy(session => session.StartsAtUtc)
+            .Take(6)
             .ToList();
 
         var trainerName =

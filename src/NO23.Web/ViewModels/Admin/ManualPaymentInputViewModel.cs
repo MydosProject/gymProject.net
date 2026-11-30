@@ -9,7 +9,9 @@ namespace NO23.Web.ViewModels.Admin;
 public class ManualPaymentInputViewModel
 {
     [EnumDataType(typeof(PaymentMethod)), Display(Name = "Ödeme yöntemi")]
-    public PaymentMethod Method { get; set; } = PaymentMethod.CreditCard;
+    // Cash by default: payments entered here are taken at the club, and a card default
+    // was easy to keep by mistake.
+    public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
 
     [ModelBinder(BinderType = typeof(MoneyAmountModelBinder)), Display(Name = "Ana satış tutarı")]
     public decimal? Amount { get; set; }

@@ -241,13 +241,12 @@
         const dayInput = quickAdd?.querySelector('[data-fc-day]');
         if (dateInput?.value && dayInput) dayInput.value = dayNames[new Date(`${dateInput.value}T12:00:00`).getDay()];
     };
-    const openQuickAdd = (start, end, allDay) => {
+    const openQuickAdd = (start, allDay) => {
         if (!quickAdd) return;
         const begin = new Date(start);
         if (allDay) begin.setHours(9, 0, 0, 0);
-        let duration = allDay ? 50 : minutesBetween(start, end);
-        if (duration <= 30) duration = 50; // a single click selects one half-hour slot
-        duration = Math.min(240, Math.max(15, duration));
+        // Always the standard 50-minute lesson; a dragged range only picks the start. The field stays editable.
+        const duration = 50;
         quickAdd.querySelectorAll('[data-fc-start]').forEach(input => { input.value = `${localDate(begin)}T${localTime(begin)}`; });
         quickAdd.querySelectorAll('[data-fc-duration]').forEach(input => { input.value = String(duration); });
         quickAdd.querySelectorAll('[data-fc-date]').forEach(input => { input.value = localDate(begin); });
@@ -338,7 +337,7 @@
         eventAllow: span => span.start >= new Date(),
         eventDrop: onMove,
         eventResize: onMove,
-        select: info => { calendar.unselect(); openQuickAdd(info.start, info.end, info.allDay); },
+        select: info => { calendar.unselect(); openQuickAdd(info.start, info.allDay); },
         datesSet: info => {
             storage.set(viewKey, info.view.type);
             const current = localDate(calendar.getDate());

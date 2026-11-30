@@ -46,12 +46,22 @@ public class MemberCartQueryService(
             })
             .ToListAsync();
 
+        // A fresh checkout starts with the member's own name and phone; they can still change them.
+        var contact = checkoutInput is null
+            ? await dbContext.Users.AsNoTracking()
+                .Where(user => user.Id == userId)
+                .Select(user => new { user.FirstName, user.LastName, user.PhoneNumber })
+                .FirstOrDefaultAsync()
+            : null;
+
         return new MemberCartPanelViewModel
         {
             CartItems = (await new MembershipPricingService(dbContext).GetAsync(userId)).ApplyTo(items),
             CheckoutInput = checkoutInput ?? new CheckoutInputViewModel
             {
-                PaymentMethod = paymentSettings.Enabled ? PaymentMethod.CreditCard : PaymentMethod.Cash
+                PaymentMethod = paymentSettings.Enabled ? PaymentMethod.CreditCard : PaymentMethod.Cash,
+                FullName = $"{contact?.FirstName} {contact?.LastName}".Trim(),
+                PhoneNumber = contact?.PhoneNumber ?? string.Empty
             },
             IsPaymentAvailable = paymentSettings.Enabled,
             ClubPickupDisplayName = clubPickupSettings.EffectiveDisplayName

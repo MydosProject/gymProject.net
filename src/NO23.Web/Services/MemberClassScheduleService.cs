@@ -1,3 +1,4 @@
+using NO23.Web.Extensions;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NO23.Web.Data;
@@ -61,7 +62,7 @@ public sealed class MemberClassScheduleService(ApplicationDbContext db)
                     session.GroupClass.Trainer.LastName,
                 StartsAtUtc = session.StartsAtUtc,
                 DurationMinutes = session.GroupClass.DurationMinutes,
-                DifficultyLevel = session.GroupClass.DifficultyLevel.ToString(),
+                DifficultyLevel = session.GroupClass.DifficultyLevel.GetDisplayName(),
                 AverageCaloriesBurned = session.GroupClass.AverageCaloriesBurned,
                 Capacity = session.CapacityOverride ?? session.GroupClass.Capacity,
                 ReservedCount = session.Reservations.Count(reservation =>

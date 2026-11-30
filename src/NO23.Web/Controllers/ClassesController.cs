@@ -1,3 +1,4 @@
+using NO23.Web.Extensions;
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ public class ClassesController(ApplicationDbContext dbContext) : Controller
                 groupClass.Name,
                 groupClass.Description,
                 groupClass.DurationMinutes,
-                DifficultyLevel = groupClass.DifficultyLevel.ToString(),
+                DifficultyLevel = groupClass.DifficultyLevel.GetDisplayName(),
                 groupClass.AverageCaloriesBurned,
                 TrainerName = groupClass.Trainer.FirstName + " " + groupClass.Trainer.LastName
             })

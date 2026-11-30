@@ -277,6 +277,30 @@
                                             <div class="col-sm-2"><button class="btn btn-dark btn-sm w-100" type="submit">Kaydet</button></div>
                                         </form>
                                     }
+                                    else if (session.Status is PersonalTrainingSessionStatus.Completed or PersonalTrainingSessionStatus.NoShow)
+                                    {
+                                        <details class="mt-2">
+                                            <summary class="small fw-semibold" style="cursor:pointer">Sonucu düzelt</summary>
+                                            <form data-submit-once asp-action="Update" method="post" class="row g-2 align-items-end mt-1"><input type="hidden" name="IncludeCompleted" value="@Model.IncludeCompleted.ToString().ToLowerInvariant()" /><input type="hidden" name="FilterMemberId" value="@Model.MemberId" />
+                                                <input type="hidden" name="Id" value="@session.Id" />
+                                                <input type="hidden" name="Week" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                                <div class="col-sm-4">
+                                                    <label class="form-label small">Doğru sonuç</label>
+                                                    <select class="form-select form-select-sm" name="Status" required>
+                                                        @if (session.Status != PersonalTrainingSessionStatus.Completed) { <option value="Completed">Tamamlandı</option> }
+                                                        @if (session.Status != PersonalTrainingSessionStatus.NoShow) { <option value="NoShow">Gelmedi</option> }
+                                                        <option value="Cancelled">İptal edildi (hak iade edilir)</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-sm-6">
+                                                    <label class="form-label small">Düzeltme notu</label>
+                                                    <input class="form-control form-control-sm" maxlength="600" name="Note" placeholder="Örn. ders yapılmadı" />
+                                                </div>
+                                                <div class="col-sm-2"><button class="btn btn-dark btn-sm w-100" type="submit">Düzelt</button></div>
+                                                <div class="col-12 small text-muted">Ders yapılmadıysa "İptal edildi" seçin; düşen hak üyeye iade edilir.</div>
+                                            </form>
+                                        </details>
+                                    }
                                 </article>
                             }
                         </div>

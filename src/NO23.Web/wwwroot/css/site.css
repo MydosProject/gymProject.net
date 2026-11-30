@@ -21195,3 +21195,9 @@ body.has-content-reading-modal {
 .admin-dashboard-requests-table td a:hover { text-decoration: underline; }
 .admin-dashboard-request-status { color: #aeb4a5; font-size: .74rem; font-weight: 700; }
 .admin-dashboard-request-status.is-pending { color: #c5ff20; }
+
+/* Delivery choices sit on white cards; in the dark member cart they inherited white text. */
+.public-order-delivery-options label,
+.shop-delivery-method label {
+  color: #101210;
+}

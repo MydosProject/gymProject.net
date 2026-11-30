@@ -1,3 +1,4 @@
+using NO23.Web.Extensions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -81,7 +82,7 @@ public class HomeController(
                 TrainerName = session.GroupClass.Trainer.FirstName + " " + session.GroupClass.Trainer.LastName,
                 StartsAtUtc = session.StartsAtUtc,
                 DurationMinutes = session.GroupClass.DurationMinutes,
-                DifficultyLevel = session.GroupClass.DifficultyLevel.ToString(),
+                DifficultyLevel = session.GroupClass.DifficultyLevel.GetDisplayName(),
                 AverageCaloriesBurned = session.GroupClass.AverageCaloriesBurned,
                 Capacity = session.CapacityOverride ?? session.GroupClass.Capacity,
                 ReservedCount = session.Reservations.Count(reservation => reservation.Status == ClassReservationStatus.Reserved),

@@ -61,13 +61,14 @@ public static class CalendarMoveNotifier
             var lesson = await db.PersonalTrainingSessions.AsNoTracking().Where(x => x.Id == input.Id)
                 .Select(x => new
                 {
-                    x.StartsAtUtc, MemberUserId = x.MemberProfile.ApplicationUserId, TrainerUserId = x.Trainer.ApplicationUserId,
+                    x.StartsAtUtc, x.DurationMinutes, MemberUserId = x.MemberProfile.ApplicationUserId, TrainerUserId = x.Trainer.ApplicationUserId,
                     TrainerName = (x.Trainer.FirstName ?? "") + " " + (x.Trainer.LastName ?? ""),
                     MemberName = (x.MemberProfile.ApplicationUser.FirstName ?? "") + " " + (x.MemberProfile.ApplicationUser.LastName ?? "")
                 })
                 .FirstOrDefaultAsync();
             if (lesson is null) return;
-            var when = ClubTime.ToLocal(lesson.StartsAtUtc).ToString("dd.MM.yyyy HH:mm");
+            // Time range and length, so a resize (same start, new length) is visible in the message too.
+            var when = $"{CalendarConflictText.Span(lesson.StartsAtUtc, lesson.DurationMinutes)} ({lesson.DurationMinutes} dk)";
             if (!string.IsNullOrWhiteSpace(lesson.MemberUserId))
                 await notifications.CreateAndPublishAsync(lesson.MemberUserId, UserNotificationType.PersonalTrainingRescheduled,
                     "Birebir dersin değişti", $"{lesson.TrainerName.Trim()} ile birebir dersin {when} olarak güncellendi.",

@@ -45,4 +45,43 @@ internal static class PersonalTrainingSessionFinalizer
             ChangedAtUtc = now
         });
     }
+
+    public static bool CanCorrect(PersonalTrainingSessionStatus current, PersonalTrainingSessionStatus next) =>
+        current is PersonalTrainingSessionStatus.Completed or PersonalTrainingSessionStatus.NoShow &&
+        next is PersonalTrainingSessionStatus.Completed or PersonalTrainingSessionStatus.NoShow or PersonalTrainingSessionStatus.Cancelled &&
+        current != next;
+
+    // Fixes the result of a finished lesson, e.g. one completed automatically that did not take place.
+    // Completed and "did not come" both use a credit; cancelling gives the credit back.
+    public static void Correct(PersonalTrainingSession session, PersonalTrainingSessionStatus status,
+        string changedByUserId, string? note, DateTime now)
+    {
+        if (!CanCorrect(session.Status, status))
+            throw new InvalidOperationException("Yalnızca tamamlanan veya katılmadı olarak işaretlenen ders düzeltilebilir.");
+
+        var member = session.MemberProfile;
+        if (status == PersonalTrainingSessionStatus.Cancelled && session.CreditConsumed)
+        {
+            if (session.LessonAccount is { } refundAccount)
+                CategoryCreditService.Change(member, refundAccount, 1, changedByUserId, "Birebir sonuç düzeltmesi: ders iptal sayıldı, hak iade edildi.");
+            else if (member.LessonPeriodId is null && !MemberPackageEntitlement.HasUnlimitedClassAccess(member))
+                member.RemainingClassCredits++;
+            session.CreditConsumed = false;
+        }
+
+        var previous = session.Status;
+        member.UpdatedAtUtc = now;
+        session.Status = status;
+        session.UpdatedAtUtc = now;
+        session.History.Add(new PersonalTrainingSessionHistory
+        {
+            PreviousStatus = previous,
+            NewStatus = status,
+            PreviousStartsAtUtc = session.StartsAtUtc,
+            NewStartsAtUtc = session.StartsAtUtc,
+            ChangedByUserId = changedByUserId,
+            Note = note?.Trim(),
+            ChangedAtUtc = now
+        });
+    }
 }

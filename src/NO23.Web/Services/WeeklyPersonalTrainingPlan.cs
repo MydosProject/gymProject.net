@@ -141,13 +141,18 @@ public partial class PersonalTrainingCalendarService
         var personal = await dbContext.PersonalTrainingSessions.AsNoTracking()
             .Where(s => (s.TrainerId == trainerId || s.MemberProfileId == member.Id) &&
                 s.Status == PersonalTrainingSessionStatus.Scheduled && s.StartsAtUtc >= windowStart && s.StartsAtUtc < windowEnd)
-            .Select(s => new { s.MemberProfileId, s.StartsAtUtc, s.DurationMinutes }).ToListAsync();
+            .Select(s => new
+            {
+                s.MemberProfileId, s.StartsAtUtc, s.DurationMinutes,
+                TrainerName = s.Trainer.FirstName + " " + s.Trainer.LastName,
+                MemberName = (s.MemberProfile.ApplicationUser.FirstName ?? "") + " " + (s.MemberProfile.ApplicationUser.LastName ?? "")
+            }).ToListAsync();
         var duetMembers = await DuetLessons.MemberIdsAsync(dbContext, personal.Select(s => s.MemberProfileId).Append(member.Id));
         var memberIsDuet = duetMembers.Contains(member.Id);
         var groups = await dbContext.ClassSessions.AsNoTracking()
             .Where(s => s.GroupClass.IsActive && s.GroupClass.TrainerId == trainerId && s.Status == ClassSessionStatus.Scheduled &&
                 s.StartsAtUtc >= windowStart && s.StartsAtUtc < windowEnd)
-            .Select(s => new { s.StartsAtUtc, s.GroupClass.DurationMinutes }).ToListAsync();
+            .Select(s => new { s.StartsAtUtc, s.GroupClass.DurationMinutes, s.GroupClass.Name }).ToListAsync();
         var appointments = await dbContext.AppointmentRequests.AsNoTracking()
             .Where(x => x.ScheduledTrainerId == trainerId && x.ScheduleStatus == AppointmentScheduleStatus.Scheduled &&
                 x.ScheduledAtUtc >= windowStart && x.ScheduledAtUtc < windowEnd)
@@ -156,15 +161,22 @@ public partial class PersonalTrainingCalendarService
         {
             var finish = start.AddMinutes(input.DurationMinutes);
             var overlapping = personal.Where(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start).ToList();
-            if (overlapping.Any(s => s.MemberProfileId == member.Id) ||
-                groups.Any(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start) ||
-                appointments.Any(x => x.ScheduledAtUtc < finish && x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > start))
-                return Fail($"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm} saatinde eğitmen / üyenin dersi veya eğitmenin ön görüşmesi var. Hiçbir ders eklenmedi.");
+            var when = $"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm} dersi eklenemiyor:";
+            if (overlapping.FirstOrDefault(s => s.MemberProfileId == member.Id) is { } own)
+                return Fail($"{when} {CalendarConflictText.MemberLesson(own.StartsAtUtc, own.DurationMinutes, own.TrainerName)} Hiçbir ders eklenmedi.");
+            if (groups.FirstOrDefault(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start) is { } group)
+                return Fail($"{when} {CalendarConflictText.TrainerGroupClass(group.StartsAtUtc, group.DurationMinutes, group.Name)} Hiçbir ders eklenmedi.");
+            if (appointments.FirstOrDefault(x => x.ScheduledAtUtc < finish && x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > start) is { } appointment)
+                return Fail($"{when} {CalendarConflictText.Appointment(appointment.ScheduledAtUtc!.Value, appointment.DurationMinutes)} Hiçbir ders eklenmedi.");
             // Another member's lesson with this trainer is allowed only as a duet (both on the DÜET package).
             var lesson = new DuetLessons.Lesson(member.Id, start, input.DurationMinutes, memberIsDuet);
             if (!DuetLessons.CanShareTrainer(lesson, overlapping.Select(s => new DuetLessons.Lesson(
                     s.MemberProfileId, s.StartsAtUtc, s.DurationMinutes, duetMembers.Contains(s.MemberProfileId))).ToList()))
-                return Fail($"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm}: {DuetLessons.TrainerBusyMessage(memberIsDuet)} Hiçbir ders eklenmedi.");
+            {
+                var other = overlapping.OrderBy(s => s.StartsAtUtc).First();
+                return Fail($"{when} {CalendarConflictText.TrainerLesson(other.StartsAtUtc, other.DurationMinutes, other.MemberName)} " +
+                    $"{DuetLessons.SharingRule(memberIsDuet)} Hiçbir ders eklenmedi.");
+            }
         }
         plan.Succeeded = true;
         plan.Message = plan.AvailableLessons is { } limit && plan.LessonCount < limit

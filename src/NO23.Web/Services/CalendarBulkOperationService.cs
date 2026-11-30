@@ -129,7 +129,8 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
             var memberIds = proposed.SelectMany(item => item.MemberIds).Distinct().ToArray();
             var min = proposed.Min(item => item.Start).AddDays(-1);
             var max = proposed.Max(item => item.End).AddDays(1);
-            var otherPersonal = await db.PersonalTrainingSessions.AsNoTracking().Where(item =>
+            var otherPersonal = await db.PersonalTrainingSessions.AsNoTracking().Include(item => item.Trainer)
+                .Include(item => item.MemberProfile).ThenInclude(item => item.ApplicationUser).Where(item =>
                 !personalIds.Contains(item.Id) && item.Status == PersonalTrainingSessionStatus.Scheduled &&
                 item.StartsAtUtc >= min && item.StartsAtUtc < max && (trainers.Contains(item.TrainerId) || memberIds.Contains(item.MemberProfileId))).ToListAsync();
             var otherGroups = await db.ClassSessions.AsNoTracking().Include(item => item.GroupClass).Include(item => item.Reservations)
@@ -149,11 +150,14 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
             for (var index = 0; index < proposed.Count; index++)
             {
                 var slot = proposed[index];
-                var clashes = existing.Concat(proposed.Take(index)).Where(other => Conflicts(slot, other)).ToList();
-                if (!SharesAsDuet(slot, clashes) ||
-                    appointments.Any(x => x.ScheduledTrainerId == slot.TrainerId && x.ScheduledAtUtc < slot.End &&
-                        x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > slot.Start))
-                    return (false, "Yeni gün / saat başka bir ders veya eğitmenin ön görüşmesi ile çakışıyor. Hiçbir ders değiştirilmedi.");
+                var clashes = existing.Concat(proposed.Take(index)).Where(other => Conflicts(slot, other)).OrderBy(other => other.Start).ToList();
+                var appointment = appointments.FirstOrDefault(x => x.ScheduledTrainerId == slot.TrainerId && x.ScheduledAtUtc < slot.End &&
+                    x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > slot.Start);
+                var clashText = !SharesAsDuet(slot, clashes) ? DescribeClash(slot, clashes[0])
+                    : appointment is not null ? CalendarConflictText.Appointment(appointment.ScheduledAtUtc!.Value, appointment.DurationMinutes)
+                    : null;
+                if (clashText is not null)
+                    return (false, $"{ClubTime.ToLocal(slot.Start):dd.MM.yyyy HH:mm} dersi taşınamıyor: {clashText} Hiçbir ders değiştirilmedi.");
             }
             await recurrences.AssignLegacyIdentitiesAsync();
             foreach (var slot in proposed)
@@ -216,6 +220,27 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
         var date = newDate?.ToDateTime(TimeOnly.MinValue) ??
             (day.HasValue ? ClubTime.Monday(local).AddDays(((int)day.Value + 6) % 7) : local.Date);
         return ClubTime.ToUtc(date.Add(time?.ToTimeSpan() ?? local.TimeOfDay));
+    }
+    // What a moved lesson runs into: the trainer's other lesson, or a participant's own lesson.
+    private static string DescribeClash(Slot slot, Slot other)
+    {
+        var sharedMember = other.MemberIds.Intersect(slot.MemberIds).Any();
+        if (other.Personal is { } personal)
+        {
+            var memberName = personal.MemberProfile?.ApplicationUser is { } user ? $"{user.FirstName} {user.LastName}" : null;
+            var trainerName = personal.Trainer is { } trainer ? $"{trainer.FirstName} {trainer.LastName}" : null;
+            if (!sharedMember)
+                return slot.Personal is null
+                    ? CalendarConflictText.TrainerLesson(other.Start, other.Duration, memberName)
+                    : $"{CalendarConflictText.TrainerLesson(other.Start, other.Duration, memberName)} {DuetLessons.SharingRule(slot.IsDuet)}";
+            return slot.Group is null || memberName is null
+                ? CalendarConflictText.MemberLesson(other.Start, other.Duration, trainerName)
+                : $"{memberName}: {CalendarConflictText.MemberLesson(other.Start, other.Duration, trainerName)}";
+        }
+        var className = other.Group?.GroupClass?.Name;
+        return other.TrainerId == slot.TrainerId
+            ? CalendarConflictText.TrainerGroupClass(other.Start, other.Duration, className)
+            : CalendarConflictText.MemberGroupClass(other.Start, other.Duration, className);
     }
     private static bool Conflicts(Slot first, Slot second) => first.Start < second.End && second.Start < first.End &&
         (first.TrainerId == second.TrainerId || first.MemberIds.Intersect(second.MemberIds).Any());
