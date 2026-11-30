@@ -13,6 +13,9 @@
         currentController.Equals("KitchenStock", StringComparison.OrdinalIgnoreCase) ||
         currentController.Equals("KitchenSubscriptionPackages", StringComparison.OrdinalIgnoreCase) ||
         currentController.Equals("KitchenSubscriptions", StringComparison.OrdinalIgnoreCase);
+    var isPaymentSection = currentController.Equals("PaymentTracking", StringComparison.OrdinalIgnoreCase);
+    var isPaymentReports = isPaymentSection &&
+        string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Reports", StringComparison.OrdinalIgnoreCase);
     var isClassSection =
         currentController.Equals("GroupClasses", StringComparison.OrdinalIgnoreCase) ||
         currentController.Equals("ClassSessions", StringComparison.OrdinalIgnoreCase) ||
@@ -87,10 +90,33 @@
                         <span class="admin-nav-index">01</span>
                         <span>Siparişler</span>
                     </a>
-                    <a class="admin-nav-link @ActiveClass("PaymentTracking")" asp-area="Admin" asp-controller="PaymentTracking" asp-action="Index">
+                    <a class="admin-nav-link has-submenu @ActiveClass("PaymentTracking")"
+                       asp-area="Admin"
+                       asp-controller="PaymentTracking"
+                       asp-action="Index"
+                       aria-controls="adminPaymentSubmenu"
+                       aria-expanded="@(isPaymentSection ? "true" : "false")"
+                       data-admin-submenu-toggle>
                         <span class="admin-nav-index">01A</span>
                         <span>Ödeme Takibi</span>
+                        <span class="admin-nav-chevron" aria-hidden="true"></span>
                     </a>
+                    <div class="admin-nav-submenu @(isPaymentSection ? "is-open" : string.Empty)"
+                         id="adminPaymentSubmenu"
+                         aria-label="Ödeme Takibi alt menüsü">
+                        <a class="admin-nav-sublink @(isPaymentSection && !isPaymentReports ? "is-active" : string.Empty)"
+                           asp-area="Admin"
+                           asp-controller="PaymentTracking"
+                           asp-action="Index">
+                            Takip
+                        </a>
+                        <a class="admin-nav-sublink @(isPaymentReports ? "is-active" : string.Empty)"
+                           asp-area="Admin"
+                           asp-controller="PaymentTracking"
+                           asp-action="Reports">
+                            Raporlar
+                        </a>
+                    </div>
                     <a class="admin-nav-link @ActiveClass("ShopProducts")" asp-area="Admin" asp-controller="ShopProducts" asp-action="Index">
                         <span class="admin-nav-index">02</span>
                         <span>Shop Ürünleri</span>
