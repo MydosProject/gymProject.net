@@ -8,6 +8,8 @@ namespace NO23.Web.Services;
 
 public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClubClock clock)
 {
+    private readonly PersonalTrainingCalendarService calendar = new(dbContext);
+
     public static readonly IReadOnlyList<string> PreferredTimeWindows =
     [
         "09:00 - 12:00",
@@ -109,12 +111,16 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
         return PersonalTrainingRequestResult.Ok(request.Id);
     }
 
+    // Length of the calendar lesson a scheduled request becomes; the calendar can change it later.
+    public const int LessonMinutes = 50;
+
     public async Task<PersonalTrainingRequestResult> CancelByMemberAsync(
         string userId,
         int requestId)
     {
         var request = await dbContext.PersonalTrainingRequests
             .Include(item => item.MemberProfile)
+            .Include(item => item.PersonalTrainingSession)
             .FirstOrDefaultAsync(item =>
                 item.Id == requestId &&
                 item.MemberProfile.ApplicationUserId == userId);
@@ -126,11 +132,7 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
 
         var nowUtc = DateTime.UtcNow;
 
-        if (request.Status == PersonalTrainingRequestStatus.Pending)
-        {
-            // Bekleyen talep iptal edilebilir.
-        }
-        else if (request.Status == PersonalTrainingRequestStatus.Scheduled)
+        if (request.Status == PersonalTrainingRequestStatus.Scheduled)
         {
             if (request.ScheduledAtUtc is null)
             {
@@ -143,27 +145,38 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
                 return PersonalTrainingRequestResult.Fail(
                     "Başlamış veya zamanı geçmiş birebir randevu iptal edilemez.");
             }
+
+            // The planned lesson leaves the calendar too; its credit was not used yet.
+            if (request.PersonalTrainingSession is { Status: PersonalTrainingSessionStatus.Scheduled } lesson)
+            {
+                var cancelled = await calendar.ChangeStatusAsync(lesson.TrainerId, lesson.Id,
+                    PersonalTrainingSessionStatus.Cancelled, null, userId, "Üye birebir talebini iptal etti.");
+                return cancelled.Succeeded
+                    ? PersonalTrainingRequestResult.Ok(request.Id)
+                    : PersonalTrainingRequestResult.Fail(cancelled.Message);
+            }
         }
-        else
+        else if (request.Status != PersonalTrainingRequestStatus.Pending)
         {
             return PersonalTrainingRequestResult.Fail(
                 "Bu birebir talep artık iptal edilemez.");
         }
 
-            request.Status = PersonalTrainingRequestStatus.Cancelled;
-            request.CancelledAtUtc = nowUtc;
-            request.UpdatedAtUtc = nowUtc;
+        request.Status = PersonalTrainingRequestStatus.Cancelled;
+        request.CancelledAtUtc = nowUtc;
+        request.UpdatedAtUtc = nowUtc;
 
-            await dbContext.SaveChangesAsync();
-            return PersonalTrainingRequestResult.Ok(request.Id);
+        await dbContext.SaveChangesAsync();
+
+        return PersonalTrainingRequestResult.Ok(request.Id);
     }
 
     public async Task<PersonalTrainingRequestResult> UpdateByTrainerAsync(
-    string trainerUserId,
-    int requestId,
-    PersonalTrainingRequestStatus status,
-    DateTime? scheduledAtLocal,
-    string? trainerNote)
+        string trainerUserId,
+        int requestId,
+        PersonalTrainingRequestStatus status,
+        DateTime? scheduledAtLocal,
+        string? trainerNote)
     {
         if (status is not PersonalTrainingRequestStatus.Scheduled
             and not PersonalTrainingRequestStatus.Rejected)
@@ -190,8 +203,6 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
                 "Yalnızca bekleyen birebir talepler yönetilebilir.");
         }
 
-        var nowUtc = DateTime.UtcNow;
-
         if (status == PersonalTrainingRequestStatus.Scheduled)
         {
             if (!request.Trainer.IsActive)
@@ -206,28 +217,15 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
                     "Randevuyu planlamak için kesin tarih ve saat girmelisin.");
             }
 
-            var scheduledAtUtc = DateTime
-                .SpecifyKind(
-                    scheduledAtLocal.Value,
-                    DateTimeKind.Local)
-                .ToUniversalTime();
-
-            if (scheduledAtUtc <= nowUtc)
-            {
-                return PersonalTrainingRequestResult.Fail(
-                    "Kesin randevu tarihi geçmişte olamaz.");
-            }
-
-            request.ScheduledAtUtc = scheduledAtUtc;
-        }
-        else
-        {
-            request.ScheduledAtUtc = null;
+            // The trainer enters club time (Istanbul), whatever time zone the server runs in.
+            return await PlanLessonAsync(request, ClubTime.ToUtc(scheduledAtLocal.Value),
+                linked => linked.TrainerNote = trainerNote?.Trim());
         }
 
+        request.ScheduledAtUtc = null;
         request.Status = status;
         request.TrainerNote = trainerNote?.Trim();
-        request.UpdatedAtUtc = nowUtc;
+        request.UpdatedAtUtc = DateTime.UtcNow;
 
         await dbContext.SaveChangesAsync();
 
@@ -238,10 +236,12 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
         int requestId,
         PersonalTrainingRequestStatus status,
         DateTime? scheduledAtLocal,
-        string? adminNote)
+        string? adminNote,
+        string changedByUserId = "admin")
     {
         var request = await dbContext.PersonalTrainingRequests
             .Include(item => item.Trainer)
+            .Include(item => item.PersonalTrainingSession)
             .FirstOrDefaultAsync(item => item.Id == requestId);
 
         if (request is null)
@@ -250,9 +250,11 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
         }
 
         var nowUtc = DateTime.UtcNow;
+        // The admin enters club time (Istanbul), whatever time zone the server runs in.
         var scheduledAtUtc = scheduledAtLocal.HasValue
-            ? DateTime.SpecifyKind(scheduledAtLocal.Value, DateTimeKind.Local).ToUniversalTime()
+            ? ClubTime.ToUtc(scheduledAtLocal.Value)
             : (DateTime?)null;
+        var lesson = request.PersonalTrainingSession;
 
         switch (status)
         {
@@ -282,10 +284,50 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
                         "Kesin randevu tarihi geçmişte olamaz.");
                 }
 
-                request.ScheduledAtUtc = scheduledAtUtc;
-                request.CancelledAtUtc = null;
-                request.CompletedAtUtc = null;
-                break;
+                // Not in the calendar yet (new request, or one planned before requests became lessons).
+                if (lesson is null)
+                {
+                    return await PlanLessonAsync(request, scheduledAtUtc.Value,
+                        linked => linked.AdminNote = adminNote?.Trim());
+                }
+
+                // Already a lesson: a new time moves the lesson the same way the calendar does.
+                if (lesson.StartsAtUtc != scheduledAtUtc)
+                {
+                    var moved = await calendar.ChangeStatusAsync(lesson.TrainerId, lesson.Id,
+                        PersonalTrainingSessionStatus.Postponed, scheduledAtUtc, changedByUserId,
+                        "Birebir talebinden yeni saate taşındı.");
+                    if (!moved.Succeeded) return PersonalTrainingRequestResult.Fail(moved.Message);
+                }
+
+                return await SaveAdminNoteAsync(request, adminNote, nowUtc);
+
+            case PersonalTrainingRequestStatus.Cancelled when lesson is not null:
+                if (request.Status != PersonalTrainingRequestStatus.Scheduled)
+                {
+                    return PersonalTrainingRequestResult.Fail(
+                        "Bu talep durumu iptal işlemine uygun değil.");
+                }
+
+                var cancelled = await calendar.ChangeStatusAsync(lesson.TrainerId, lesson.Id,
+                    PersonalTrainingSessionStatus.Cancelled, null, changedByUserId, adminNote);
+                return cancelled.Succeeded
+                    ? await SaveAdminNoteAsync(request, adminNote, nowUtc)
+                    : PersonalTrainingRequestResult.Fail(cancelled.Message);
+
+            // Completing the lesson uses one of the member's credits, as in the calendar.
+            case PersonalTrainingRequestStatus.Completed when lesson is not null:
+                if (request.Status != PersonalTrainingRequestStatus.Scheduled)
+                {
+                    return PersonalTrainingRequestResult.Fail(
+                        "Yalnızca planlanmış birebir randevular tamamlanabilir.");
+                }
+
+                var completed = await calendar.ChangeStatusAsync(lesson.TrainerId, lesson.Id,
+                    PersonalTrainingSessionStatus.Completed, null, changedByUserId, adminNote);
+                return completed.Succeeded
+                    ? await SaveAdminNoteAsync(request, adminNote, nowUtc)
+                    : PersonalTrainingRequestResult.Fail(completed.Message);
 
             case PersonalTrainingRequestStatus.Rejected:
                 if (request.Status != PersonalTrainingRequestStatus.Pending)
@@ -312,6 +354,7 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
                 request.CompletedAtUtc = null;
                 break;
 
+            // Only requests planned before they became calendar lessons get here.
             case PersonalTrainingRequestStatus.Completed:
                 if (request.Status != PersonalTrainingRequestStatus.Scheduled)
                 {
@@ -342,6 +385,37 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
         request.AdminNote = adminNote?.Trim();
         request.UpdatedAtUtc = nowUtc;
 
+        await dbContext.SaveChangesAsync();
+        return PersonalTrainingRequestResult.Ok(request.Id);
+    }
+
+    // Planning a request puts a real lesson in the calendar: the member's credit, package dates and
+    // the trainer's other lessons are checked exactly as for a lesson added in the calendar.
+    private async Task<PersonalTrainingRequestResult> PlanLessonAsync(PersonalTrainingRequest request,
+        DateTime startsAtUtc, Action<PersonalTrainingRequest> setNote)
+    {
+        if (startsAtUtc <= DateTime.UtcNow)
+        {
+            return PersonalTrainingRequestResult.Fail("Kesin randevu tarihi geçmişte olamaz.");
+        }
+
+        var created = await calendar.CreateFromRequestAsync(request, startsAtUtc, LessonMinutes, lesson =>
+        {
+            request.PersonalTrainingSession = lesson;
+            PersonalTrainingRequestLink.Follow(request, lesson, DateTime.UtcNow);
+            setNote(request);
+        });
+
+        return created.Succeeded
+            ? PersonalTrainingRequestResult.Ok(request.Id)
+            : PersonalTrainingRequestResult.Fail(created.Message);
+    }
+
+    private async Task<PersonalTrainingRequestResult> SaveAdminNoteAsync(PersonalTrainingRequest request,
+        string? adminNote, DateTime nowUtc)
+    {
+        request.AdminNote = adminNote?.Trim();
+        request.UpdatedAtUtc = nowUtc;
         await dbContext.SaveChangesAsync();
         return PersonalTrainingRequestResult.Ok(request.Id);
     }

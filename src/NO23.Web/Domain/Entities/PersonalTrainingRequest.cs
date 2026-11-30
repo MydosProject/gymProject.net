@@ -36,4 +36,10 @@ public class PersonalTrainingRequest
     public DateTime? CancelledAtUtc { get; set; }
 
     public DateTime? CompletedAtUtc { get; set; }
+
+    // The calendar lesson created when the request was scheduled. From then on the request
+    // follows that lesson (see PersonalTrainingRequestLink): moved, completed or cancelled together.
+    public int? PersonalTrainingSessionId { get; set; }
+
+    public PersonalTrainingSession? PersonalTrainingSession { get; set; }
 }

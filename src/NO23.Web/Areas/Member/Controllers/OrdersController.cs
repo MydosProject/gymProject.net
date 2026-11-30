@@ -1,3 +1,4 @@
+using NO23.Web.Extensions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -89,7 +90,7 @@ public async Task<IActionResult> Index(
                 IsManualPayment = order.IsManualPayment,
                 PaymentInstallments = order.PaymentInstallments,
                 CreatedAtUtc = order.CreatedAtUtc,
-                CreatedAtLocal = order.CreatedAtUtc.ToLocalTime(),
+                CreatedAtLocal = order.CreatedAtUtc.ToClubTime(),
                 DeliveryDate = order.DeliveryDate,
                 DeliveryTimeSlot = order.DeliveryTimeSlot,
                 DeliveryMethod = order.DeliveryMethod.ToString(),

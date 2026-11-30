@@ -13,6 +13,8 @@ public class AdminDashboardViewModel
     public int PendingPersonalTrainingRequests { get; set; }
 
     public int PendingOrders { get; set; }
+    public int OverdueInstallmentCount { get; set; }
+    public decimal OverdueInstallmentAmount { get; set; }
     public int PendingAppointmentRequests { get; set; }
     public int PendingPackageApplications { get; set; }
     public int TotalPendingRequests => PendingAppointmentRequests + PendingPackageApplications + PendingPersonalTrainingRequests;

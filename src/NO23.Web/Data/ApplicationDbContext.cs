@@ -128,6 +128,19 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<SuccessStory> SuccessStories => Set<SuccessStory>();
 
+    // Keeps one-to-one requests in step with their calendar lessons (see PersonalTrainingRequestLink).
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        NO23.Web.Services.PersonalTrainingRequestLink.Sync(this);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await NO23.Web.Services.PersonalTrainingRequestLink.SyncAsync(this, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

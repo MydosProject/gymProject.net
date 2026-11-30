@@ -34,7 +34,8 @@ public class CommunityEventFormViewModel
     public CommunityEventStatus Status { get; set; } = CommunityEventStatus.Scheduled;
 
     [Display(Name = "Starts at")]
-    public DateTime StartsAtUtc { get; set; } = DateTime.UtcNow.Date.AddDays(7).AddHours(9);
+    // Entered and shown in club time (Istanbul); the controller converts to UTC.
+    public DateTime StartsAtUtc { get; set; } = NO23.Web.Services.ClubTime.Today.AddDays(7).AddHours(9);
 
     [Display(Name = "Ends at")]
     public DateTime? EndsAtUtc { get; set; }

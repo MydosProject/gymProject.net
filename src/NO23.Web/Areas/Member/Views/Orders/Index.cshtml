@@ -276,7 +276,7 @@
                                         {
                                             <div class="member-order-item">
                                                 <div><strong>@installment.Number. taksit</strong><span>Vade: @installment.DueDate.ToString("dd.MM.yyyy")</span></div>
-                                                <div><strong>@installment.Amount.ToString("N2") ₺</strong><span>@(installment.PaidOn.HasValue ? $"Ödendi · {installment.PaidOn.Value:dd.MM.yyyy}" : "Ödeme bekliyor")</span></div>
+                                                <div><strong>@installment.Amount.ToString("N2") ₺</strong><span>@(installment.PaidOn.HasValue ? $"Ödendi · {installment.PaidOn.Value:dd.MM.yyyy}" : installment.DueDate < DateOnly.FromDateTime(NO23.Web.Services.ClubTime.Today) && order.Status != "Cancelled" && order.PaymentStatus != "Refunded" ? "Vadesi geçti · ödeme bekliyor" : "Ödeme bekliyor")</span></div>
                                             </div>
                                         }
                                     </div>

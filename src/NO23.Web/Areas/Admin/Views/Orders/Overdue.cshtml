@@ -1,0 +1,49 @@
+@model IReadOnlyList<NO23.Web.Services.OverdueInstallmentRow>
+@using System.Globalization
+@{
+    ViewData["Title"] = "Gecikmiş taksitler";
+    string Money(decimal value) => value.ToString("N2", CultureInfo.GetCultureInfo("tr-TR")) + " ₺";
+    var total = Model.Sum(row => row.Amount);
+    var people = Model.Select(row => row.MemberId?.ToString() ?? row.OrderNumber).Distinct().Count();
+}
+<section class="admin-page"><div class="container">
+    <header class="admin-page-head">
+        <div>
+            <h1>Gecikmiş taksitler</h1>
+            <p>Vadesi geçtiği halde tahsilatı kaydedilmemiş taksitler. Tahsilatı ödeme detayından kaydedin.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-dark">Siparişlere dön</a>
+    </header>
+    <div class="admin-metrics">
+        <article><span>Gecikmiş taksit</span><strong>@Model.Count</strong><small>İptal ve iade edilen ödemeler hariç</small></article>
+        <article><span>Toplam gecikmiş tutar</span><strong>@Money(total)</strong><small>Tahsil edilmemiş taksitlerin toplamı</small></article>
+        <article><span>Kişi / kayıt</span><strong>@people</strong><small>Gecikmiş taksidi olan üye veya sipariş</small></article>
+    </div>
+    <div class="table-responsive admin-table-card">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Üye / müşteri</th><th>Telefon</th><th>Kayıt</th><th>Taksit</th><th>Vade</th><th>Gecikme</th><th>Tutar</th><th>İşlem</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                { <tr><td colspan="8"><div class="admin-empty-row">Gecikmiş taksit bulunmuyor.</div></td></tr> }
+                @foreach (var row in Model)
+                {
+                    <tr>
+                        <td data-label="Üye / müşteri">
+                            @if (row.MemberId is { } memberId)
+                            { <a asp-controller="Members" asp-action="Payments" asp-route-id="@memberId"><strong>@row.CustomerName</strong></a> }
+                            else
+                            { <strong>@row.CustomerName</strong> }
+                        </td>
+                        <td data-label="Telefon">@row.Phone</td>
+                        <td data-label="Kayıt">@row.OrderNumber</td>
+                        <td data-label="Taksit">@row.Number / @row.InstallmentCount</td>
+                        <td data-label="Vade">@row.DueDate.ToString("dd.MM.yyyy")</td>
+                        <td data-label="Gecikme"><span class="badge text-bg-danger">@row.DaysLate gün</span></td>
+                        <td data-label="Tutar"><strong>@Money(row.Amount)</strong></td>
+                        <td data-label="İşlem"><a class="btn btn-dark btn-sm" asp-action="Payment" asp-route-id="@row.OrderId">Tahsilat kaydet</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div></section>

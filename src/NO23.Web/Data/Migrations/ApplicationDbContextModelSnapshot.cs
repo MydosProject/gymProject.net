@@ -2716,6 +2716,9 @@ namespace NO23.Web.Data.Migrations
                     b.Property<int>("MemberProfileId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PersonalTrainingSessionId")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly>("PreferredDate")
                         .HasColumnType("date");
 
@@ -2745,6 +2748,9 @@ namespace NO23.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("PersonalTrainingSessionId")
+                        .IsUnique();
 
                     b.HasIndex("Status");
 
@@ -4111,6 +4117,11 @@ namespace NO23.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NO23.Web.Domain.Entities.PersonalTrainingSession", "PersonalTrainingSession")
+                        .WithMany()
+                        .HasForeignKey("PersonalTrainingSessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NO23.Web.Domain.Entities.Trainer", "Trainer")
                         .WithMany("PersonalTrainingRequests")
                         .HasForeignKey("TrainerId")
@@ -4118,6 +4129,8 @@ namespace NO23.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("MemberProfile");
+
+                    b.Navigation("PersonalTrainingSession");
 
                     b.Navigation("Trainer");
                 });

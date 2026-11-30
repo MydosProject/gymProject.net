@@ -76,7 +76,7 @@
                     <div class="blog-featured-content">
                         <div class="blog-post-meta">
                             <span>@GetCategoryName(featuredPost.Category)</span>
-                            <span>@(featuredPost.PublishedAtUtc?.ToString("dd.MM.yyyy") ?? "Yeni")</span>
+                            <span>@(featuredPost.PublishedAtUtc?.ToClubTime().ToString("dd.MM.yyyy") ?? "Yeni")</span>
                         </div>
 
                         <h2>@featuredPost.Title</h2>
@@ -131,7 +131,7 @@
                                     <strong>@((index + 2).ToString("00"))</strong>
                                 </div>
                                 <div class="blog-post-card-content">
-                                    <p>@(item.PublishedAtUtc?.ToString("dd.MM.yyyy") ?? "Yeni")</p>
+                                    <p>@(item.PublishedAtUtc?.ToClubTime().ToString("dd.MM.yyyy") ?? "Yeni")</p>
                                     <h3>@item.Title</h3>
                                     <p>@item.Summary</p>
                                 </div>

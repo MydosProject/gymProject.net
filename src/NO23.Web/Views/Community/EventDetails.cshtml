@@ -57,9 +57,9 @@
                 }
                 else
                 {
-                    <span>@Model.StartsAtUtc.ToString("MMM").ToUpperInvariant()</span>
-                    <strong>@Model.StartsAtUtc.ToString("dd")</strong>
-                    <small>@Model.StartsAtUtc.ToString("yyyy")</small>
+                    <span>@Model.StartsAtUtc.ToClubTime().ToString("MMM").ToUpperInvariant()</span>
+                    <strong>@Model.StartsAtUtc.ToClubTime().ToString("dd")</strong>
+                    <small>@Model.StartsAtUtc.ToClubTime().ToString("yyyy")</small>
                 }
             </div>
         </header>
@@ -88,13 +88,13 @@
                 <dl>
                     <div>
                         <dt>Başlangıç</dt>
-                        <dd>@Model.StartsAtUtc.ToLocalTime().ToString("dd.MM.yyyy · HH:mm")</dd>
+                        <dd>@Model.StartsAtUtc.ToClubTime().ToString("dd.MM.yyyy · HH:mm")</dd>
                     </div>
                     @if (Model.EndsAtUtc.HasValue)
                     {
                         <div>
                             <dt>Bitiş</dt>
-                            <dd>@Model.EndsAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy · HH:mm")</dd>
+                            <dd>@Model.EndsAtUtc.Value.ToClubTime().ToString("dd.MM.yyyy · HH:mm")</dd>
                         </div>
                     }
                     <div>

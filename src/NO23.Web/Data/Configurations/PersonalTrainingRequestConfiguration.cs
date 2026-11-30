@@ -50,5 +50,13 @@ public class PersonalTrainingRequestConfiguration
             .WithMany(trainer => trainer.PersonalTrainingRequests)
             .HasForeignKey(request => request.TrainerId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(request => request.PersonalTrainingSession)
+            .WithMany()
+            .HasForeignKey(request => request.PersonalTrainingSessionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(request => request.PersonalTrainingSessionId)
+            .IsUnique();
     }
 }

@@ -131,7 +131,8 @@ public class PersonalTrainingRequestsController(
             id,
             model.Status,
             model.ScheduledAtLocal,
-            model.AdminNote);
+            model.AdminNote,
+            User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "admin");
 
         if (result.Succeeded)
         {
@@ -182,7 +183,7 @@ public class PersonalTrainingRequestsController(
             {
                 var scheduledText =
                     requestContext.ScheduledAtUtc
-                        ?.ToLocalTime()
+                        ?.ToClubTime()
                         .ToString("dd.MM.yyyy HH:mm");
 
                 await notificationService.CreateAndPublishAsync(
@@ -308,7 +309,7 @@ public class PersonalTrainingRequestsController(
             CurrentStatus = request.Status,
             CurrentStatusDisplayName = request.Status.GetDisplayName(),
             Status = request.Status,
-            ScheduledAtLocal = request.ScheduledAtUtc?.ToLocalTime(),
+            ScheduledAtLocal = request.ScheduledAtUtc?.ToClubTime(),
             TrainerNote = request.TrainerNote,
             AdminNote = request.AdminNote,
             CreatedAtUtc = request.CreatedAtUtc,

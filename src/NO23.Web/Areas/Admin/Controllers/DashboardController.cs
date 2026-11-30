@@ -62,6 +62,7 @@ public class DashboardController(ApplicationDbContext dbContext)
             CreatedAtUtc = request.CreatedAtUtc
         }).ToList();
 
+        var overdue = await OverdueInstallments.SummaryAsync(dbContext, DateOnly.FromDateTime(ClubTime.Today));
         var model = new AdminDashboardViewModel
         {
             TotalMembers = await dbContext.MemberProfiles
@@ -99,6 +100,8 @@ public class DashboardController(ApplicationDbContext dbContext)
                     order.Status == OrderStatus.Confirmed ||
                     order.Status == OrderStatus.Preparing),
 
+            OverdueInstallmentCount = overdue.Count,
+            OverdueInstallmentAmount = overdue.Amount,
             RecentPersonalTrainingRequests = recentRequests
         };
 

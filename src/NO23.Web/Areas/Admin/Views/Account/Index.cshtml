@@ -63,14 +63,14 @@
         </article>
         <article>
             <span>HESAP OLUŞTURMA</span>
-            <strong>@Model.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy", turkishCulture)</strong>
+            <strong>@Model.CreatedAtUtc.ToClubTime().ToString("dd MMM yyyy", turkishCulture)</strong>
             <small>Yönetici hesabı</small>
         </article>
         <article>
             <span>SON GİRİŞ</span>
             <strong>
                 @(Model.LastLoginAtUtc.HasValue
-                    ? Model.LastLoginAtUtc.Value.ToLocalTime().ToString("dd MMM, HH:mm", turkishCulture)
+                    ? Model.LastLoginAtUtc.Value.ToClubTime().ToString("dd MMM, HH:mm", turkishCulture)
                     : "Kayıt bulunamadı")
             </strong>
             <small>Oturum hareketi</small>

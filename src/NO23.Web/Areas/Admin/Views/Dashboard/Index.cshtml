@@ -198,6 +198,35 @@
                     <strong aria-hidden="true">→</strong>
                 </div>
             </a>
+
+            <a class="admin-dashboard-operation-card"
+               asp-area="Admin"
+               asp-controller="Orders"
+               asp-action="Overdue">
+
+                <div class="admin-dashboard-operation-card-head">
+                    <span>Taksitler</span>
+                    <strong>@Model.OverdueInstallmentCount.ToString("00")</strong>
+                </div>
+
+                <h3>Gecikmiş taksitler</h3>
+
+                <p>
+                    @if (Model.OverdueInstallmentCount == 0)
+                    {
+                        @:Vadesi geçmiş, tahsil edilmemiş taksit yok.
+                    }
+                    else
+                    {
+                        @:Toplam @Model.OverdueInstallmentAmount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) ₺ vadesi geçtiği halde tahsil edilmedi.
+                    }
+                </p>
+
+                <div class="admin-dashboard-operation-link">
+                    <span>Gecikmiş taksitleri gör</span>
+                    <strong aria-hidden="true">→</strong>
+                </div>
+            </a>
         </div>
     </section>
 
@@ -252,7 +281,7 @@
                                     <small>@request.PreferredTimeWindow</small>
                                 </td>
                                 <td data-label="Kesin randevu">
-                                    @(request.ScheduledAtUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—")
+                                    @(request.ScheduledAtUtc?.ToClubTime().ToString("dd.MM.yyyy HH:mm") ?? "—")
                                 </td>
                                 <td data-label="Durum">
                                     <span class="admin-dashboard-request-status @(request.IsPending ? "is-pending" : "")">

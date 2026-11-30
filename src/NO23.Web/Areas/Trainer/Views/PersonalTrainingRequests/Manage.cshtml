@@ -4,7 +4,7 @@
     ViewData["Title"] = "Birebir Talep";
 
     var createdAtLocal =
-        Model.CreatedAtUtc.ToLocalTime();
+        Model.CreatedAtUtc.ToClubTime();
 }
 
 <section class="trainer-request-manage-page">
@@ -209,7 +209,7 @@
 
                         <small>
                             Talebi planlarken tarih ve saat
-                            seçimi zorunludur.
+                            seçimi zorunludur. Talep 50 dakikalık ders olarak takviminize eklenir.
                         </small>
 
                     </div>

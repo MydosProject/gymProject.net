@@ -220,9 +220,10 @@ public class CommunityEventsController(ApplicationDbContext dbContext) : Control
         item.Summary = model.Summary.Trim();
         item.Description = model.Description.Trim();
         item.Type = model.Type;
-        item.StartsAtUtc = DateTime.SpecifyKind(model.StartsAtUtc, DateTimeKind.Utc);
+        // The form is filled in club time (Istanbul); store UTC.
+        item.StartsAtUtc = ClubTime.ToUtc(model.StartsAtUtc);
         item.EndsAtUtc = model.EndsAtUtc.HasValue
-            ? DateTime.SpecifyKind(model.EndsAtUtc.Value, DateTimeKind.Utc)
+            ? ClubTime.ToUtc(model.EndsAtUtc.Value)
             : null;
         item.Status = CommunityEventLifecycle.NormalizeStoredStatus(
             model.Status,
@@ -248,8 +249,8 @@ public class CommunityEventsController(ApplicationDbContext dbContext) : Control
             Description = item.Description,
             Type = item.Type,
             Status = item.Status,
-            StartsAtUtc = item.StartsAtUtc,
-            EndsAtUtc = item.EndsAtUtc,
+            StartsAtUtc = ClubTime.ToLocal(item.StartsAtUtc),
+            EndsAtUtc = item.EndsAtUtc.HasValue ? ClubTime.ToLocal(item.EndsAtUtc.Value) : null,
             Location = item.Location,
             Capacity = item.Capacity,
             IsMembersOnly = item.IsMembersOnly,

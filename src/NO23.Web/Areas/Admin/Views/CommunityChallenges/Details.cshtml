@@ -73,7 +73,7 @@
                                     <small class="d-block text-muted">@participant.MemberEmail</small>
                                 </td>
                                 <td data-label="Durum"><span class="admin-status">@GetParticipationStatusName(participant.Status)</span></td>
-                                <td data-label="Katılım">@participant.JoinedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <td data-label="Katılım">@participant.JoinedAtUtc.ToClubTime().ToString("dd.MM.yyyy HH:mm")</td>
                                 <td data-label="Başarılı gün">@participant.CompliantDays / @participant.TotalDays</td>
                                 <td data-label="Kayıt">@participant.LoggedDays gün</td>
                                 <td data-label="İlerleme"><strong>@participant.ProgressPercent%</strong></td>

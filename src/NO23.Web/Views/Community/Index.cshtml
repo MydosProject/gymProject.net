@@ -108,8 +108,8 @@
                                 }
                                 else
                                 {
-                                    <span>@item.StartsAtUtc.ToString("MMM").ToUpperInvariant()</span>
-                                    <strong>@item.StartsAtUtc.ToString("dd")</strong>
+                                    <span>@item.StartsAtUtc.ToClubTime().ToString("MMM").ToUpperInvariant()</span>
+                                    <strong>@item.StartsAtUtc.ToClubTime().ToString("dd")</strong>
                                 }
                                 <small>@((index + 1).ToString("00"))</small>
                             </div>
@@ -125,7 +125,7 @@
                                 <div class="community-event-details">
                                     <span>
                                         <small>Tarih ve saat</small>
-                                        <strong>@item.StartsAtUtc.ToString("dd.MM.yyyy · HH:mm")</strong>
+                                        <strong>@item.StartsAtUtc.ToClubTime().ToString("dd.MM.yyyy · HH:mm")</strong>
                                     </span>
                                     <span>
                                         <small>Konum</small>

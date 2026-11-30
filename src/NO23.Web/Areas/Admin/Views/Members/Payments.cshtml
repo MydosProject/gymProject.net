@@ -6,6 +6,7 @@
     ViewData["Title"] = "Üye ödeme geçmişi";
     var summary = Model.Summary;
     string Money(decimal value) => value.ToString("N2", CultureInfo.GetCultureInfo("tr-TR")) + " ₺";
+    var today = DateOnly.FromDateTime(ClubTime.Today);
 }
 <section class="admin-page"><div class="container">
     <header class="admin-page-head"><div><h1>Üye ödeme geçmişi</h1><p>@Model.MemberName · Üye #@Model.MemberId</p></div><a asp-action="Index" class="btn btn-outline-dark">Üyelere dön</a></header>
@@ -26,7 +27,7 @@
             {
                 <div class="table-responsive"><table class="table"><thead><tr><th>Taksit</th><th>Vade</th><th>Tutar</th><th>Tahsilat tarihi</th><th>Referans</th></tr></thead><tbody>
                 @foreach (var row in order.Installments)
-                { <tr><td>@row.Number</td><td>@row.DueDate.ToString("dd.MM.yyyy")</td><td>@Money(row.Amount)</td><td>@(row.PaidOn?.ToString("dd.MM.yyyy") ?? "Bekleniyor")</td><td>@(row.Reference ?? "—")</td></tr> }
+                { <tr><td>@row.Number</td><td>@row.DueDate.ToString("dd.MM.yyyy")</td><td>@Money(row.Amount)</td><td>@if (row.PaidOn is { } paid) { <text>@paid.ToString("dd.MM.yyyy")</text> } else if (row.DueDate < today && order.Status != OrderStatus.Cancelled && order.PaymentStatus != PaymentStatus.Refunded) { <span class="badge text-bg-danger">Gecikti · @OverdueInstallments.DaysLate(row.DueDate, today) gün</span> } else { <text>Bekleniyor</text> }</td><td>@(row.Reference ?? "—")</td></tr> }
                 </tbody></table></div>
             }
             else if (order.OnlinePaidAtUtc.HasValue)

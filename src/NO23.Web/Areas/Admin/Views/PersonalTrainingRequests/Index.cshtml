@@ -121,7 +121,7 @@
                             {
                                 var request = Model[index];
                                 var createdAtLocal =
-                                    request.CreatedAtUtc.ToLocalTime();
+                                    request.CreatedAtUtc.ToClubTime();
 
                                 <tr>
                                     <td data-label="Sıra">
@@ -187,8 +187,8 @@
                                         <div class="admin-personal-date">
                                             @if (request.ScheduledAtUtc.HasValue)
                                             {
-                                                <strong>@request.ScheduledAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy")</strong>
-                                                <span class="admin-cell-note">@request.ScheduledAtUtc.Value.ToLocalTime().ToString("HH:mm")</span>
+                                                <strong>@request.ScheduledAtUtc.Value.ToClubTime().ToString("dd.MM.yyyy")</strong>
+                                                <span class="admin-cell-note">@request.ScheduledAtUtc.Value.ToClubTime().ToString("HH:mm")</span>
                                             }
                                             else
                                             {

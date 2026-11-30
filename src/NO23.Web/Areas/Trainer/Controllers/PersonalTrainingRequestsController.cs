@@ -207,7 +207,7 @@ public class PersonalTrainingRequestsController(
                 var scheduledText =
                     requestContext
                         .ScheduledAtUtc
-                        ?.ToLocalTime()
+                        ?.ToClubTime()
                         .ToString(
                             "dd.MM.yyyy HH:mm");
 
@@ -444,7 +444,7 @@ public class PersonalTrainingRequestsController(
                     request.Status.GetDisplayName(),
 
                 ScheduledAtLocal =
-                    request.ScheduledAtUtc?.ToLocalTime(),
+                    request.ScheduledAtUtc?.ToClubTime(),
 
                 TrainerNote =
                     request.TrainerNote,

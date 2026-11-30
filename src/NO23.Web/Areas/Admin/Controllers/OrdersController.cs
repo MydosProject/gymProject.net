@@ -139,6 +139,11 @@ public class OrdersController(
         return RedirectToAction(nameof(Index));
     }
 
+    // Installments whose due date has passed without a collection, most overdue first.
+    [HttpGet]
+    public async Task<IActionResult> Overdue() =>
+        View(await OverdueInstallments.ListAsync(dbContext, DateOnly.FromDateTime(ClubTime.Today)));
+
     [HttpGet]
     public async Task<IActionResult> Payment(int id)
     {

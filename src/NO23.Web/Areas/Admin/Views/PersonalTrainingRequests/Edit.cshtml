@@ -4,7 +4,7 @@
     ViewData["Title"] = "Birebir Talep Yönetimi";
 
     var createdAtLocal =
-        Model.CreatedAtUtc.ToLocalTime();
+        Model.CreatedAtUtc.ToClubTime();
 }
 
 <section class="admin-personal-edit-page admin-personal-edit-redesign">
@@ -303,7 +303,7 @@
                     </span>
 
                     <small>
-                        Planlandı durumu için zorunludur.
+                        Planlandı durumu için zorunludur. Talep 50 dakikalık ders olarak takvime eklenir; ders tamamlanınca üyenin birebir hakkından düşer. Saati değiştirmek takvimdeki dersi de taşır.
                     </small>
 
                 </div>

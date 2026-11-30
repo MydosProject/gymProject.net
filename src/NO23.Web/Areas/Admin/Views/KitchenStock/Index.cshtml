@@ -69,7 +69,7 @@
             @if (plan?.StockDeductedAtUtc is not null)
             {
                 <p class="text-muted small mb-0 mt-3">
-                    Stok düşümü: @plan.StockDeductedAtUtc.Value.ToString("dd.MM.yyyy HH:mm")
+                    Stok düşümü: @plan.StockDeductedAtUtc.Value.ToClubTime().ToString("dd.MM.yyyy HH:mm")
                 </p>
             }
         </div>
@@ -428,7 +428,7 @@
                         @foreach (var movement in Model.RecentMovements)
                         {
                             <tr>
-                                <td>@movement.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>@movement.CreatedAtUtc.ToClubTime().ToString("dd.MM.yyyy HH:mm")</td>
                                 <td><strong>@movement.IngredientName</strong></td>
                                 <td>@movement.Type</td>
                                 <td>@FormatQuantity(movement.Quantity) @movement.Unit</td>

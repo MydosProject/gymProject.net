@@ -319,26 +319,43 @@ public class PersonalTrainingRequestServiceTests
         var profile = await SeedMemberAsync(dbContext, includesPersonalTrainingSupport: true);
         var trainer = await SeedTrainerAsync(dbContext);
         var request = await SeedPersonalTrainingRequestAsync(dbContext, profile, trainer);
+        GivePersonalTrainingCredits(profile, 4);
+        await dbContext.SaveChangesAsync();
         var service = new PersonalTrainingRequestService(dbContext, new ClubClock(TimeProvider.System));
-        var scheduledAtLocal = DateTime.Now.AddDays(2).Date.AddHours(14);
+        var scheduledAtLocal = ClubTime.Today.AddDays(2).AddHours(14);
 
         var scheduleResult = await service.UpdateByAdminAsync(
             request.Id,
             PersonalTrainingRequestStatus.Scheduled,
             scheduledAtLocal,
             "Planlandı.");
+        // A planned lesson cannot be completed before it starts.
+        var earlyResult = await service.UpdateByAdminAsync(
+            request.Id,
+            PersonalTrainingRequestStatus.Completed,
+            scheduledAtLocal,
+            "Tamamlandı.");
+        var lesson = await dbContext.PersonalTrainingSessions.SingleAsync();
+        lesson.StartsAtUtc = DateTime.UtcNow.AddHours(-1);
+        await dbContext.SaveChangesAsync();
         var completeResult = await service.UpdateByAdminAsync(
             request.Id,
             PersonalTrainingRequestStatus.Completed,
             scheduledAtLocal,
             "Tamamlandı.");
 
-        Assert.True(scheduleResult.Succeeded);
-        Assert.True(completeResult.Succeeded);
+        Assert.True(scheduleResult.Succeeded, scheduleResult.ErrorMessage);
+        Assert.False(earlyResult.Succeeded);
+        Assert.True(completeResult.Succeeded, completeResult.ErrorMessage);
         var updatedRequest = await dbContext.PersonalTrainingRequests.SingleAsync();
+        Assert.Equal(lesson.Id, updatedRequest.PersonalTrainingSessionId);
+        Assert.Equal(PersonalTrainingSessionStatus.Completed, lesson.Status);
         Assert.Equal(PersonalTrainingRequestStatus.Completed, updatedRequest.Status);
         Assert.NotNull(updatedRequest.ScheduledAtUtc);
         Assert.NotNull(updatedRequest.CompletedAtUtc);
+        Assert.Equal("Tamamlandı.", updatedRequest.AdminNote);
+        Assert.Equal(3, profile.LessonAccounts.Single(account => account.PeriodId == profile.LessonPeriodId &&
+            account.Category == LessonCategory.PersonalTraining).Remaining);
     }
 
     [Fact]
@@ -378,12 +395,14 @@ public class PersonalTrainingRequestServiceTests
                 profile,
                 trainer);
 
+        GivePersonalTrainingCredits(profile, 4);
+        await dbContext.SaveChangesAsync();
+
         var service =
             new PersonalTrainingRequestService(dbContext, new ClubClock(TimeProvider.System));
 
         var scheduledAtLocal =
-            DateTime.Now.AddDays(2)
-                .Date
+            ClubTime.Today.AddDays(2)
                 .AddHours(15);
 
         var result =
@@ -410,6 +429,13 @@ public class PersonalTrainingRequestServiceTests
         Assert.Equal(
             "15.00 benim için uygundur.",
             updatedRequest.TrainerNote);
+
+        // The request is now a lesson in the trainer's calendar at the same time (club time).
+        var lesson = await dbContext.PersonalTrainingSessions.SingleAsync();
+        Assert.Equal(lesson.Id, updatedRequest.PersonalTrainingSessionId);
+        Assert.Equal(ClubTime.ToUtc(scheduledAtLocal), lesson.StartsAtUtc);
+        Assert.Equal(updatedRequest.ScheduledAtUtc, lesson.StartsAtUtc);
+        Assert.Equal(trainer.Id, lesson.TrainerId);
     }
 
     [Fact]
@@ -580,6 +606,13 @@ public class PersonalTrainingRequestServiceTests
         dbContext.MemberProfiles.Add(profile);
         await dbContext.SaveChangesAsync();
         return profile;
+    }
+
+    private static void GivePersonalTrainingCredits(MemberProfile profile, int lessons)
+    {
+        profile.MembershipStartsAtUtc = DateTime.UtcNow.AddDays(-1);
+        profile.MembershipEndsAtUtc = DateTime.UtcNow.AddMonths(3);
+        CategoryCreditService.Initialize(profile, new ServicePackageVariant { PersonalTrainingSessionCount = lessons }, "test-purchase");
     }
 
     private static async Task<Trainer> SeedTrainerAsync(

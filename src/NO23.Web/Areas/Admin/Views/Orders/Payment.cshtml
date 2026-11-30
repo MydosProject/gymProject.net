@@ -72,7 +72,7 @@
                             <td data-label="Taksit"><strong>@(installment.Number). taksit</strong></td>
                             <td data-label="Vade">@installment.DueDate.ToString("dd.MM.yyyy")</td>
                             <td data-label="Tutar">@Money(installment.Amount)</td>
-                            <td data-label="Tahsilat tarihi">@(installment.PaidOn?.ToString("dd.MM.yyyy") ?? "Tahsilat bekliyor")</td>
+                            <td data-label="Tahsilat tarihi">@if (installment.PaidOn is { } paid) { <text>@paid.ToString("dd.MM.yyyy")</text> } else if (canCollect && OverdueInstallments.IsOverdue(installment, today)) { <span class="badge text-bg-danger">Gecikti · @OverdueInstallments.DaysLate(installment.DueDate, today) gün</span> } else { <text>Tahsilat bekliyor</text> }</td>
                             <td data-label="Referans">@(installment.PaymentReference ?? "—")</td>
                             <td data-label="İşlem">
                                 @if (!installment.PaidOn.HasValue && canCollect)

@@ -1,3 +1,4 @@
+using NO23.Web.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -80,7 +81,7 @@ public class ServicePackageApplicationsController(ApplicationDbContext dbContext
                 Status = application.Status,
                 CreatedAtLocal = DateTime.SpecifyKind(
                     application.CreatedAtUtc,
-                    DateTimeKind.Utc).ToLocalTime()
+                    DateTimeKind.Utc).ToClubTime()
             })
             .ToList();
 

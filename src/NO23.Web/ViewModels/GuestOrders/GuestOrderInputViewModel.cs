@@ -60,7 +60,7 @@ public class GuestOrderInputViewModel : IValidatableObject
 
     [Required(ErrorMessage = "Teslimat Tarihi alanı zorunludur.")]
     [Display(Name = "Teslimat Tarihi")]
-    public DateOnly DeliveryDate { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+    public DateOnly DeliveryDate { get; set; } = DateOnly.FromDateTime(ClubTime.Today.AddDays(1));
 
     [Required(ErrorMessage = "Teslimat Saati alanı zorunludur.")]
     [StringLength(40, ErrorMessage = "Teslimat Saati en fazla 40 karakter olabilir.")]

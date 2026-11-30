@@ -101,7 +101,7 @@
                             <div class="story-card-content">
                                 <div class="story-card-meta">
                                     <span>@item.MemberName</span>
-                                    <span>@(item.PublishedAtUtc?.ToString("dd.MM.yyyy") ?? "NO23 Story")</span>
+                                    <span>@(item.PublishedAtUtc?.ToClubTime().ToString("dd.MM.yyyy") ?? "NO23 Story")</span>
                                 </div>
                                 <h3>@item.Title</h3>
                                 <p>@item.Summary</p>

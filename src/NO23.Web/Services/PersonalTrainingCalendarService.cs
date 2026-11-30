@@ -116,11 +116,25 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             allowUnassignedMember: true,
             allowPastDates: true);
 
+    // A member's one-to-one request becomes a calendar lesson with the same credit, package and
+    // conflict checks. onCreated links the request; it is saved in the same transaction as the lesson.
+    public Task<(bool Succeeded, string Message)> CreateFromRequestAsync(PersonalTrainingRequest request,
+        DateTime startsAtUtc, int durationMinutes, Action<PersonalTrainingSession> onCreated) =>
+        CreateCoreAsync(
+            request.TrainerId,
+            request.MemberProfileId,
+            startsAtUtc,
+            durationMinutes,
+            "Üyenin birebir talebinden planlandı.",
+            allowUnassignedMember: true,
+            allowPastDates: false,
+            onCreated);
+
     private async Task<(bool Succeeded, string Message)> CreateCoreAsync(
         int trainerId, int memberProfileId, DateTime startsAtUtc, int durationMinutes, string? note,
-        bool allowUnassignedMember, bool allowPastDates)
+        bool allowUnassignedMember, bool allowPastDates, Action<PersonalTrainingSession>? onCreated = null)
     {
-        try { return await CreateLockedAsync(trainerId, memberProfileId, startsAtUtc, durationMinutes, note, allowUnassignedMember, allowPastDates); }
+        try { return await CreateLockedAsync(trainerId, memberProfileId, startsAtUtc, durationMinutes, note, allowUnassignedMember, allowPastDates, onCreated); }
         catch (DbUpdateException) { return (false, "Takvim başka bir işlemle değişti. Sayfayı yenileyip tekrar deneyin."); }
         catch (Exception exception) when (exception.GetBaseException() is Npgsql.PostgresException { SqlState: "40001" or "40P01" })
         { return (false, "Takvim başka bir işlemle değişti. Sayfayı yenileyip tekrar deneyin."); }
@@ -128,7 +142,7 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
 
     private async Task<(bool Succeeded, string Message)> CreateLockedAsync(
         int trainerId, int memberProfileId, DateTime startsAtUtc, int durationMinutes, string? note,
-        bool allowUnassignedMember, bool allowPastDates)
+        bool allowUnassignedMember, bool allowPastDates, Action<PersonalTrainingSession>? onCreated)
     {
         await using var transaction = dbContext.Database.IsRelational()
             ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
@@ -163,7 +177,7 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
         if (await SlotConflictAsync(trainerId, memberProfileId, startsAtUtc, durationMinutes, null) is { } slotError)
             return (false, slotError);
 
-        dbContext.PersonalTrainingSessions.Add(new PersonalTrainingSession
+        var lesson = new PersonalTrainingSession
         {
             LessonAccount = (await new CategoryCreditService(dbContext).PrepareAsync(member, true)).Accounts.Single(x => x.Category == LessonCategory.PersonalTraining),
             TrainerId = trainerId,
@@ -172,7 +186,9 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             RecurrenceId = Guid.NewGuid(),
             DurationMinutes = durationMinutes,
             Note = note?.Trim()
-        });
+        };
+        dbContext.PersonalTrainingSessions.Add(lesson);
+        onCreated?.Invoke(lesson);
         await AssignTrainerIfMissingAsync(memberProfileId, trainerId);
         await dbContext.SaveChangesAsync();
         if (transaction is not null) await transaction.CommitAsync();

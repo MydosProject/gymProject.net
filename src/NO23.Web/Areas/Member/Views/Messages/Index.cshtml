@@ -142,7 +142,7 @@
                                 <span>
                                     @(conversation
                                         .LastActivityAtUtc
-                                        .ToLocalTime()
+                                        .ToClubTime()
                                         .ToString(
                                             "dd.MM.yyyy HH:mm"))
                                 </span>
@@ -281,7 +281,7 @@
                                                     <span>
                                                         @(message
                                                             .SentAtUtc
-                                                            .ToLocalTime()
+                                                            .ToClubTime()
                                                             .ToString(
                                                                 "dd.MM.yyyy HH:mm"))
                                                     </span>
