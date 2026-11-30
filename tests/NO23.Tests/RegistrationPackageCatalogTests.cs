@@ -629,6 +629,39 @@ public class RegistrationPackageCatalogTests
         Assert.Equal(8000m, Assert.Single(await dbContext.Set<OrderPaymentInstallment>().ToListAsync()).Amount);
     }
 
+    [Fact]
+    public async Task RegisterPost_ChildWithoutGuardian_IsRefusedAndNothingIsSaved()
+    {
+        await using var provider = CreateServices();
+        var catalog = await SeedCatalogAsync(provider);
+        var page = CreatePage(provider);
+        page.Input = ValidInput("hybrid", catalog.Hybrid.Id);
+        page.Input.BirthDate = DateOnly.FromDateTime(ClubTime.Now).AddYears(-12);
+
+        Assert.IsType<PageResult>(await page.OnPostAsync(returnUrl: "/member"));
+
+        Assert.Contains(GuardianValidation.NameRequiredMessage, page.ModelState["Input.GuardianName"]!.Errors.Select(error => error.ErrorMessage));
+        Assert.Contains(GuardianValidation.PhoneRequiredMessage, page.ModelState["Input.GuardianPhone"]!.Errors.Select(error => error.ErrorMessage));
+        Assert.Empty(await provider.GetRequiredService<ApplicationDbContext>().MemberProfiles.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RegisterPost_ChildWithGuardian_SavesTheGuardianContact()
+    {
+        await using var provider = CreateServices();
+        var catalog = await SeedCatalogAsync(provider);
+        var page = CreatePage(provider);
+        page.Input = ValidInput("hybrid", catalog.Hybrid.Id);
+        page.Input.BirthDate = DateOnly.FromDateTime(ClubTime.Now).AddYears(-12);
+        page.Input.GuardianName = " Ayşe Toru ";
+        page.Input.GuardianPhone = "0555 111 22 33";
+
+        Assert.IsType<LocalRedirectResult>(await page.OnPostAsync(returnUrl: "/member"));
+
+        var profile = await provider.GetRequiredService<ApplicationDbContext>().MemberProfiles.SingleAsync();
+        Assert.Equal(("Ayşe Toru", "0555 111 22 33"), (profile.GuardianName, profile.GuardianPhone));
+    }
+
     private static RegisterModel.InputModel ValidInput(string packageCode, int? variantId) => new()
     {
         FirstName = "Merve",

@@ -136,6 +136,11 @@ public class RegisterModel(
             ModelState.AddModelError("Input.BirthDate", birthDateError);
         }
 
+        foreach (var (field, message) in GuardianValidation.GetErrors(Input.BirthDate, Input.GuardianName, Input.GuardianPhone))
+        {
+            ModelState.AddModelError($"Input.{field}", message);
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();
@@ -245,6 +250,8 @@ public class RegisterModel(
             ApplicationUserId = user.Id,
             NationalIdentityNumber = Input.NationalIdentityNumber,
             BirthDate = Input.BirthDate,
+            GuardianName = string.IsNullOrWhiteSpace(Input.GuardianName) ? null : Input.GuardianName.Trim(),
+            GuardianPhone = string.IsNullOrWhiteSpace(Input.GuardianPhone) ? null : Input.GuardianPhone.Trim(),
             MembershipPackageId = legacyPackageId,
             ServicePackageVariantId = selectedVariant?.Id,
             MembershipStartsAtUtc = membershipStartsAtUtc,
@@ -396,6 +403,16 @@ public class RegisterModel(
         [Phone]
         [Display(Name = "Telefon")]
         public string? PhoneNumber { get; set; }
+
+        // Required for members under 18 (see GuardianValidation).
+        [StringLength(120)]
+        [Display(Name = "Veli adı soyadı")]
+        public string? GuardianName { get; set; }
+
+        [Phone]
+        [StringLength(40)]
+        [Display(Name = "Veli telefonu")]
+        public string? GuardianPhone { get; set; }
 
         [Display(Name = "Paket")]
         public string PackageCode { get; set; } = string.Empty;

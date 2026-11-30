@@ -180,6 +180,34 @@
                             </div>
                         </div>
 
+                        @* Shown for members under 18; the server requires both fields for them. *@
+                        <div class="col-12" data-guardian-fields>
+                            <p class="no23-form-hint mb-2">18 yaşından küçük üyelerde veli bilgisi zorunludur.</p>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="no23-form-field">
+                                        <label asp-for="Input.GuardianName"></label>
+                                        <input asp-for="Input.GuardianName"
+                                               class="form-control no23-form-control"
+                                               autocomplete="off"
+                                               placeholder="Veli adı soyadı" />
+                                        <span asp-validation-for="Input.GuardianName"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="no23-form-field">
+                                        <label asp-for="Input.GuardianPhone"></label>
+                                        <input asp-for="Input.GuardianPhone"
+                                               class="form-control no23-form-control"
+                                               autocomplete="off"
+                                               inputmode="tel"
+                                               placeholder="05xx xxx xx xx" />
+                                        <span asp-validation-for="Input.GuardianPhone"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         @if (!Model.IsKitchenRegistration)
                         {
                         <div class="col-12" data-package-selector>
@@ -301,4 +329,25 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/package-selector.js" asp-append-version="true"></script>
+    <script>
+        // Show the guardian fields only when the birth date makes the member under 18
+        // (or when they already hold values or errors).
+        (() => {
+            const birth = document.getElementById('Input_BirthDate');
+            const block = document.querySelector('[data-guardian-fields]');
+            if (!birth || !block) return;
+            const isMinor = () => {
+                if (!birth.value) return false;
+                const adultFrom = new Date(birth.value);
+                adultFrom.setFullYear(adultFrom.getFullYear() + 18);
+                return adultFrom > new Date();
+            };
+            const hasContent = () => [...block.querySelectorAll('input')].some(input => input.value.trim()) ||
+                !!block.querySelector('.field-validation-error');
+            const sync = () => { block.hidden = !isMinor() && !hasContent(); };
+            birth.addEventListener('change', sync);
+            birth.addEventListener('input', sync);
+            sync();
+        })();
+    </script>
 }
