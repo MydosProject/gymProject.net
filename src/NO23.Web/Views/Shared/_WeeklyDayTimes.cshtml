@@ -1,0 +1,21 @@
+@* Weekday checkboxes with a time per day for the weekly one-to-one program.
+   A day's time starts as the default time and can be changed (e.g. Mon 19:00, Wed 20:00). *@
+@{
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<fieldset class="weekly-day-times" data-weekly-day-times>
+    <legend class="fs-6">Sabit günler ve saatler</legend>
+    <div class="weekly-day-grid">
+        @for (var i = 0; i < 7; i++)
+        {
+            var day = (DayOfWeek)((i + 1) % 7);
+            var dayName = culture.DateTimeFormat.GetDayName(day);
+            <div class="weekly-day">
+                <label><input type="checkbox" name="Days" value="@day" data-weekly-day /> @dayName</label>
+                <input type="time" name="DayTimes[@day]" value="11:00" class="form-control form-control-sm"
+                       aria-label="@dayName saati" data-weekly-day-time disabled />
+            </div>
+        }
+    </div>
+    <p class="form-text mb-0">Her günün saati ayrı değiştirilebilir; değiştirilmeyen günler varsayılan saati kullanır.</p>
+</fieldset>

@@ -105,7 +105,7 @@ public partial class PersonalTrainingCalendarService
         if (weeks > 5200) return Fail("Paket tarihlerini kontrol edin.");
         var candidates = Enumerable.Range(0, weeks)
             .SelectMany(w => input.Days.Distinct().Select(day => ClubTime.ToUtc(monday
-                .AddDays(w * 7 + ((int)day + 6) % 7).Add(input.Time.ToTimeSpan()))))
+                .AddDays(w * 7 + ((int)day + 6) % 7).Add(input.TimeFor(day).ToTimeSpan()))))
             .Where(start => (!member.MembershipStartsAtUtc.HasValue || start >= member.MembershipStartsAtUtc) &&
                 (!member.MembershipEndsAtUtc.HasValue || start.AddMinutes(input.DurationMinutes) <= member.MembershipEndsAtUtc))
             .OrderBy(start => start)
@@ -141,7 +141,9 @@ public partial class PersonalTrainingCalendarService
         var personal = await dbContext.PersonalTrainingSessions.AsNoTracking()
             .Where(s => (s.TrainerId == trainerId || s.MemberProfileId == member.Id) &&
                 s.Status == PersonalTrainingSessionStatus.Scheduled && s.StartsAtUtc >= windowStart && s.StartsAtUtc < windowEnd)
-            .Select(s => new { s.StartsAtUtc, s.DurationMinutes }).ToListAsync();
+            .Select(s => new { s.MemberProfileId, s.StartsAtUtc, s.DurationMinutes }).ToListAsync();
+        var duetMembers = await DuetLessons.MemberIdsAsync(dbContext, personal.Select(s => s.MemberProfileId).Append(member.Id));
+        var memberIsDuet = duetMembers.Contains(member.Id);
         var groups = await dbContext.ClassSessions.AsNoTracking()
             .Where(s => s.GroupClass.IsActive && s.GroupClass.TrainerId == trainerId && s.Status == ClassSessionStatus.Scheduled &&
                 s.StartsAtUtc >= windowStart && s.StartsAtUtc < windowEnd)
@@ -153,10 +155,16 @@ public partial class PersonalTrainingCalendarService
         foreach (var start in plan.Starts)
         {
             var finish = start.AddMinutes(input.DurationMinutes);
-            if (personal.Any(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start) ||
+            var overlapping = personal.Where(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start).ToList();
+            if (overlapping.Any(s => s.MemberProfileId == member.Id) ||
                 groups.Any(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start) ||
                 appointments.Any(x => x.ScheduledAtUtc < finish && x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > start))
                 return Fail($"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm} saatinde eğitmen / üyenin dersi veya eğitmenin ön görüşmesi var. Hiçbir ders eklenmedi.");
+            // Another member's lesson with this trainer is allowed only as a duet (both on the DÜET package).
+            var lesson = new DuetLessons.Lesson(member.Id, start, input.DurationMinutes, memberIsDuet);
+            if (!DuetLessons.CanShareTrainer(lesson, overlapping.Select(s => new DuetLessons.Lesson(
+                    s.MemberProfileId, s.StartsAtUtc, s.DurationMinutes, duetMembers.Contains(s.MemberProfileId))).ToList()))
+                return Fail($"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm}: {DuetLessons.TrainerBusyMessage(memberIsDuet)} Hiçbir ders eklenmedi.");
         }
         plan.Succeeded = true;
         plan.Message = plan.AvailableLessons is { } limit && plan.LessonCount < limit

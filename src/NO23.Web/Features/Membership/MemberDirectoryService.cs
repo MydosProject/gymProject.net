@@ -27,6 +27,8 @@ public sealed class MemberDirectoryService(ApplicationDbContext db, LessonCredit
                 FullName = ((profile.ApplicationUser.FirstName ?? "") + " " + (profile.ApplicationUser.LastName ?? "")).Trim(),
                 Email = profile.ApplicationUser.Email ?? "",
                 PhoneNumber = profile.ApplicationUser.PhoneNumber,
+                GuardianName = profile.GuardianName,
+                GuardianPhone = profile.GuardianPhone,
                 PackageName = profile.ServicePackageVariant == null
                     ? db.ServicePackages
                     .Where(package => package.Category == ServicePackageCategory.Membership && package.IsActive &&

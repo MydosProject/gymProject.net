@@ -28,3 +28,22 @@ public static class BirthDateValidation
             : null;
     }
 }
+
+// Members under 18 need a parent or guardian on record (name and phone).
+public static class GuardianValidation
+{
+    public const int AdultAge = 18;
+    public const string NameRequiredMessage = "18 yaşından küçük üyelerde veli adı soyadı zorunludur.";
+    public const string PhoneRequiredMessage = "18 yaşından küçük üyelerde veli telefonu zorunludur.";
+
+    public static bool IsMinor(DateOnly? birthDate, DateOnly? today = null) =>
+        birthDate is { } date && date.AddYears(AdultAge) > (today ?? DateOnly.FromDateTime(ClubTime.Now));
+
+    public static IEnumerable<(string Field, string Message)> GetErrors(
+        DateOnly? birthDate, string? guardianName, string? guardianPhone, DateOnly? today = null)
+    {
+        if (!IsMinor(birthDate, today)) yield break;
+        if (string.IsNullOrWhiteSpace(guardianName)) yield return ("GuardianName", NameRequiredMessage);
+        if (string.IsNullOrWhiteSpace(guardianPhone)) yield return ("GuardianPhone", PhoneRequiredMessage);
+    }
+}

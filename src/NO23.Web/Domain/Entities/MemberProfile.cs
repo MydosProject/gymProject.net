@@ -12,6 +12,11 @@ public class MemberProfile
 
     public DateOnly? BirthDate { get; set; }
 
+    // Parent or guardian contact; required for members under 18.
+    public string? GuardianName { get; set; }
+
+    public string? GuardianPhone { get; set; }
+
     public int MembershipPackageId { get; set; }
 
     public MembershipPackage MembershipPackage { get; set; } = null!;

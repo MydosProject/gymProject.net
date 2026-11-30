@@ -275,7 +275,7 @@ public class TrainersController(
 
         if (await userManager.HasPasswordAsync(trainer.ApplicationUser))
         {
-            TempData["StatusMessage"] = "Bu PT şifresini daha önce oluşturmuş.";
+            TempData["StatusMessage"] = "Bu PT şifresini daha önce oluşturmuş. Unutulduysa listedeki \"Şifre sıfırla\" ile yeni şifre belirleyebilirsin.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -284,6 +284,48 @@ public class TrainersController(
         TempData["StatusMessage"] = invitationSent
             ? "Şifre belirleme daveti yeniden gönderildi."
             : "Davet e-postası gönderilemedi; lütfen e-posta ayarlarını kontrol edin.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // A trainer who forgot their password cannot reset it by e-mail (sending is not set up),
+    // so the admin sets a new one and passes it on, as for members.
+    [HttpGet]
+    public async Task<IActionResult> ResetPassword(int id)
+    {
+        var trainer = await dbContext.Trainers.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id && item.ApplicationUserId != null);
+        return trainer is null ? NotFound() : View(new MemberPasswordResetViewModel
+        {
+            Id = id,
+            MemberName = $"{trainer.FirstName} {trainer.LastName}".Trim()
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(int id, MemberPasswordResetViewModel model)
+    {
+        if (id != model.Id) return BadRequest();
+        var trainer = await dbContext.Trainers.Include(item => item.ApplicationUser)
+            .FirstOrDefaultAsync(item => item.Id == id);
+        if (trainer?.ApplicationUser is null) return NotFound();
+        model.MemberName = $"{trainer.FirstName} {trainer.LastName}".Trim();
+        if (model.Password != model.ConfirmPassword) ModelState.AddModelError(nameof(model.ConfirmPassword), "Şifreler aynı olmalıdır.");
+        if (!ModelState.IsValid) return View(model);
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(trainer.ApplicationUser);
+        var result = await userManager.ResetPasswordAsync(trainer.ApplicationUser, token, model.Password);
+        if (!result.Succeeded)
+        {
+            model.Password = model.ConfirmPassword = string.Empty;
+            ModelState.Remove(nameof(model.Password));
+            ModelState.Remove(nameof(model.ConfirmPassword));
+            foreach (var error in result.Errors) ModelState.AddModelError(nameof(model.Password), error.Description);
+            return View(model);
+        }
+
+        await userManager.ResetAccessFailedCountAsync(trainer.ApplicationUser);
+        await userManager.SetLockoutEndDateAsync(trainer.ApplicationUser, null);
+        TempData["StatusMessage"] = $"{model.MemberName} için yeni şifre kaydedildi. Antrenör bu şifreyle e-posta adresiyle giriş yapabilir.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -335,7 +377,7 @@ public class TrainersController(
         if (trainer?.ApplicationUser is null) return NotFound();
         if (await userManager.HasPasswordAsync(trainer.ApplicationUser))
         {
-            TempData["StatusMessage"] = "İlk şifre zaten oluşturulmuş. Giriş ekranındaki Şifremi unuttum bağlantısını kullanabilirsin.";
+            TempData["StatusMessage"] = "İlk şifre zaten oluşturulmuş. Unutulduysa listedeki \"Şifre sıfırla\" ile yeni şifre belirleyebilirsin.";
             return RedirectToAction(nameof(Index));
         }
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await userManager.GeneratePasswordResetTokenAsync(trainer.ApplicationUser)));

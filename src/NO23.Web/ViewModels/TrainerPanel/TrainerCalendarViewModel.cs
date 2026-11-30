@@ -101,6 +101,9 @@ public class WeeklyPersonalSessionInput
     [Required] public DateTime Week { get; set; } = NO23.Web.Services.ClubTime.Monday(NO23.Web.Services.ClubTime.Now);
     public DayOfWeek[] Days { get; set; } = [];
     public TimeOnly Time { get; set; } = new(11, 0);
+    // Optional time per weekday (e.g. Monday 19:00, Wednesday 20:00); days without one use Time.
+    public Dictionary<DayOfWeek, TimeOnly> DayTimes { get; set; } = [];
+    public TimeOnly TimeFor(DayOfWeek day) => DayTimes.TryGetValue(day, out var time) ? time : Time;
     public int Weeks { get; set; } = 1;
     [Range(15, 240)] public int DurationMinutes { get; set; } = 50;
     [StringLength(600)] public string? Note { get; set; }

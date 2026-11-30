@@ -78,6 +78,8 @@ public class MembersController(
         var birthDateError = BirthDateValidation.GetError(model.BirthDate, required: true);
         if (birthDateError is not null)
             ModelState.AddModelError(nameof(model.BirthDate), birthDateError);
+        foreach (var (field, message) in GuardianValidation.GetErrors(model.BirthDate, model.GuardianName, model.GuardianPhone))
+            ModelState.AddModelError(field, message);
 
         var variant = await FindSelectableVariantAsync(model.ServicePackageVariantId);
         if (variant is null)
@@ -141,6 +143,8 @@ public class MembersController(
             ApplicationUserId = user.Id,
             NationalIdentityNumber = model.NationalIdentityNumber,
             BirthDate = model.BirthDate,
+            GuardianName = Clean(model.GuardianName),
+            GuardianPhone = Clean(model.GuardianPhone),
             MembershipPackageId = membershipPackageId,
             ServicePackageVariantId = variant!.Id,
             FitnessGoal = model.FitnessGoal?.Trim(),
@@ -286,6 +290,8 @@ public class MembersController(
                 BirthDate = item.BirthDate,
                 Email = item.ApplicationUser.Email ?? string.Empty,
                 PhoneNumber = item.ApplicationUser.PhoneNumber,
+                GuardianName = item.GuardianName,
+                GuardianPhone = item.GuardianPhone,
                 ServicePackageVariantId = item.ServicePackageVariantId,
                 MembershipEndsOn = item.MembershipEndsAtUtc.HasValue
                     ? DateOnly.FromDateTime(ClubTime.ToLocal(item.MembershipEndsAtUtc.Value))
@@ -314,6 +320,8 @@ public class MembersController(
         var birthDateError = BirthDateValidation.GetError(model.BirthDate);
         if (birthDateError is not null)
             ModelState.AddModelError(nameof(model.BirthDate), birthDateError);
+        foreach (var (field, message) in GuardianValidation.GetErrors(model.BirthDate, model.GuardianName, model.GuardianPhone))
+            ModelState.AddModelError(field, message);
 
         var variant = model.ServicePackageVariantId is null && member.ServicePackageVariantId is null
             ? null
@@ -373,6 +381,8 @@ public class MembersController(
         user.PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim();
         member.NationalIdentityNumber = model.NationalIdentityNumber;
         member.BirthDate = model.BirthDate;
+        member.GuardianName = Clean(model.GuardianName);
+        member.GuardianPhone = Clean(model.GuardianPhone);
 
         var packageChanged = member.ServicePackageVariantId != model.ServicePackageVariantId;
         if (variant is not null)
@@ -620,4 +630,6 @@ public class MembersController(
             ? (code, 25, null)
             : (null, 0, "Girilen aile koduna bağlı aktif bir Kids üyesi bulunamadı.");
     }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

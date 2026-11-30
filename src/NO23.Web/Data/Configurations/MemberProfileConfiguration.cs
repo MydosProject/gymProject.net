@@ -27,6 +27,12 @@ public class MemberProfileConfiguration : IEntityTypeConfiguration<MemberProfile
         builder.Property(profile => profile.FitnessGoal)
             .HasMaxLength(160);
 
+        builder.Property(profile => profile.GuardianName)
+            .HasMaxLength(120);
+
+        builder.Property(profile => profile.GuardianPhone)
+            .HasMaxLength(40);
+
         builder.Property(profile => profile.FamilyCode)
             .HasMaxLength(32);
 

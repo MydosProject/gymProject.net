@@ -55,6 +55,17 @@
                     <span asp-validation-for="PhoneNumber" class="text-danger"></span>
                 </div>
                 <div class="col-md-6">
+                    <label asp-for="GuardianName" class="form-label"></label>
+                    <input asp-for="GuardianName" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="GuardianName" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="GuardianPhone" class="form-label"></label>
+                    <input asp-for="GuardianPhone" class="form-control" autocomplete="off" inputmode="tel" />
+                    <span asp-validation-for="GuardianPhone" class="text-danger"></span>
+                    <small class="form-text text-muted">Veli bilgileri, doğum tarihine göre 18 yaşından küçük üyelerde zorunludur.</small>
+                </div>
+                <div class="col-md-6">
                     <label asp-for="ServicePackageVariantId" class="form-label"></label>
                     <select asp-for="ServicePackageVariantId" class="form-select" id="packageVariant">
                         @if (Model.ServicePackageVariantId is null) { <option value="">Eski paket (değiştirilmedi)</option> }

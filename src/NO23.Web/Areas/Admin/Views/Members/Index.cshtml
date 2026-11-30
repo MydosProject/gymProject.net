@@ -90,7 +90,10 @@
                                     <strong>@(string.IsNullOrWhiteSpace(member.FullName) ? "İsimsiz üye" : member.FullName)</strong>
                                     <small class="admin-cell-note">#@member.MemberProfileId · @(string.IsNullOrWhiteSpace(member.Email) ? "E-posta kayıtlı değil" : member.Email)</small>
                                 </td>
-                                <td data-label="İletişim">@(string.IsNullOrWhiteSpace(member.PhoneNumber) ? "-" : member.PhoneNumber)</td>
+                                <td data-label="İletişim">@(string.IsNullOrWhiteSpace(member.PhoneNumber) ? "-" : member.PhoneNumber)
+                                    @if (!string.IsNullOrWhiteSpace(member.GuardianName) || !string.IsNullOrWhiteSpace(member.GuardianPhone))
+                                    { <small class="admin-cell-note d-block">Veli: @member.GuardianName@(string.IsNullOrWhiteSpace(member.GuardianPhone) ? "" : " · " + member.GuardianPhone)</small> }
+                                </td>
                                 <td data-label="Paket">
                                     <span class="admin-status">@member.PackageName</span>
                                     @if (member.IsKitchenOnly)

@@ -33,6 +33,9 @@
             <div class="col-md-6"><label asp-for="BirthDate" class="form-label"></label><input asp-for="BirthDate" type="date" class="form-control" autocomplete="bday" min="@clubToday.AddYears(-120).ToString("yyyy-MM-dd")" max="@clubToday.ToString("yyyy-MM-dd")" required /><span asp-validation-for="BirthDate" class="text-danger"></span></div>
             <div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="email" placeholder="Boş bırakılabilir" /><span asp-validation-for="Email" class="text-danger"></span></div>
             <div class="col-md-6"><label asp-for="PhoneNumber" class="form-label"></label><input asp-for="PhoneNumber" class="form-control" /><span asp-validation-for="PhoneNumber" class="text-danger"></span></div>
+            <div class="col-md-6"><label asp-for="GuardianName" class="form-label"></label><input asp-for="GuardianName" class="form-control" autocomplete="off" /><span asp-validation-for="GuardianName" class="text-danger"></span></div>
+            <div class="col-md-6"><label asp-for="GuardianPhone" class="form-label"></label><input asp-for="GuardianPhone" class="form-control" autocomplete="off" inputmode="tel" /><span asp-validation-for="GuardianPhone" class="text-danger"></span></div>
+            <p class="col-12 form-text mt-0">Veli bilgileri, doğum tarihine göre 18 yaşından küçük üyelerde zorunludur.</p>
             <div class="col-md-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" /><span asp-validation-for="Password" class="text-danger"></span></div>
             <div class="col-md-6"><label asp-for="AssignedTrainerId" class="form-label"></label><select asp-for="AssignedTrainerId" asp-items="ViewBag.Trainers" class="form-select"><option value="">Atanmamış</option></select></div>
             <div class="col-12" data-package-selector data-family-field="familyCodeField">

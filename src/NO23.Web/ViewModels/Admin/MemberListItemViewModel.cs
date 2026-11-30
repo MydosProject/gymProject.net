@@ -12,6 +12,10 @@ public class MemberListItemViewModel
 
     public string? PhoneNumber { get; init; }
 
+    public string? GuardianName { get; init; }
+
+    public string? GuardianPhone { get; init; }
+
     public string PackageName { get; init; } = string.Empty;
 
     public DateTime? MembershipEndsAtUtc { get; init; }

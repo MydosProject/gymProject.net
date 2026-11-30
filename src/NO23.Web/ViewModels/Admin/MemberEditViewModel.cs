@@ -28,6 +28,12 @@ public class MemberEditViewModel
     [Phone, StringLength(40), Display(Name = "Telefon")]
     public string? PhoneNumber { get; set; }
 
+    [StringLength(120), Display(Name = "Veli adı soyadı")]
+    public string? GuardianName { get; set; }
+
+    [Phone, StringLength(40), Display(Name = "Veli telefonu")]
+    public string? GuardianPhone { get; set; }
+
     [Display(Name = "Paket ve süre")]
     public int? ServicePackageVariantId { get; set; }
 
@@ -66,6 +72,10 @@ public class MemberCreateViewModel
     public string? Email { get; set; }
     [Phone, StringLength(40), Display(Name = "Telefon")]
     public string? PhoneNumber { get; set; }
+    [StringLength(120), Display(Name = "Veli adı soyadı")]
+    public string? GuardianName { get; set; }
+    [Phone, StringLength(40), Display(Name = "Veli telefonu")]
+    public string? GuardianPhone { get; set; }
     [Required, StringLength(100, MinimumLength = 6), DataType(DataType.Password), Display(Name = "Geçici parola")]
     public string Password { get; set; } = string.Empty;
     [Required, Range(1, int.MaxValue), Display(Name = "Paket ve süre")]

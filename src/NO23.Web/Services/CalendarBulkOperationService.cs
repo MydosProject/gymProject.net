@@ -137,7 +137,11 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
                     item.StartsAtUtc >= min && item.StartsAtUtc < max && (trainers.Contains(item.GroupClass.TrainerId) ||
                         item.Reservations.Any(reservation => reservation.Status == ClassReservationStatus.Reserved && memberIds.Contains(reservation.MemberProfileId))))
                 .AsSplitQuery().ToListAsync();
-            var existing = otherPersonal.Select(item => Slot.ForPersonal(item, item.StartsAtUtc))
+            var duetMembers = await DuetLessons.MemberIdsAsync(db, proposed.Where(item => item.Personal is not null)
+                .SelectMany(item => item.MemberIds).Concat(otherPersonal.Select(item => item.MemberProfileId)));
+            Slot MarkDuet(Slot slot) => slot.Personal is null ? slot : slot with { IsDuet = duetMembers.Contains(slot.MemberIds[0]) };
+            proposed = proposed.Select(MarkDuet).ToList();
+            var existing = otherPersonal.Select(item => MarkDuet(Slot.ForPersonal(item, item.StartsAtUtc)))
                 .Concat(otherGroups.Select(item => Slot.ForGroup(item, item.StartsAtUtc))).ToList();
             var appointments = await db.AppointmentRequests.AsNoTracking().Where(x => trainers.Contains(x.ScheduledTrainerId ?? 0) &&
                 x.ScheduleStatus == AppointmentScheduleStatus.Scheduled && x.ScheduledAtUtc >= min && x.ScheduledAtUtc < max)
@@ -145,7 +149,8 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
             for (var index = 0; index < proposed.Count; index++)
             {
                 var slot = proposed[index];
-                if (existing.Any(other => Conflicts(slot, other)) || proposed.Take(index).Any(other => Conflicts(slot, other)) ||
+                var clashes = existing.Concat(proposed.Take(index)).Where(other => Conflicts(slot, other)).ToList();
+                if (!SharesAsDuet(slot, clashes) ||
                     appointments.Any(x => x.ScheduledTrainerId == slot.TrainerId && x.ScheduledAtUtc < slot.End &&
                         x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > slot.Start))
                     return (false, "Yeni gün / saat başka bir ders veya eğitmenin ön görüşmesi ile çakışıyor. Hiçbir ders değiştirilmedi.");
@@ -214,8 +219,17 @@ public sealed class CalendarBulkOperationService(ApplicationDbContext db)
     }
     private static bool Conflicts(Slot first, Slot second) => first.Start < second.End && second.Start < first.End &&
         (first.TrainerId == second.TrainerId || first.MemberIds.Intersect(second.MemberIds).Any());
+    // No clash, or only the trainer's one-to-one lessons with other DÜET members in the exact same slot.
+    private static bool SharesAsDuet(Slot slot, IReadOnlyCollection<Slot> clashes) =>
+        clashes.Count == 0 ||
+        (slot.Personal is not null &&
+            clashes.All(other => other.Personal is not null && other.TrainerId == slot.TrainerId &&
+                !other.MemberIds.Intersect(slot.MemberIds).Any()) &&
+            DuetLessons.CanShareTrainer(slot.AsDuetLesson(), clashes.Select(other => other.AsDuetLesson()).ToList()));
     private sealed record Slot(DateTime Start, int Duration, int TrainerId, int[] MemberIds, PersonalTrainingSession? Personal, ClassSession? Group)
     {
+        public bool IsDuet { get; init; }
+        public DuetLessons.Lesson AsDuetLesson() => new(MemberIds.FirstOrDefault(), Start, Duration, IsDuet);
         public DateTime End => Start.AddMinutes(Duration);
         public static Slot ForPersonal(PersonalTrainingSession item, DateTime start) => new(start, item.DurationMinutes, item.TrainerId, [item.MemberProfileId], item, null);
         public static Slot ForGroup(ClassSession item, DateTime start) => new(start, item.GroupClass.DurationMinutes, item.GroupClass.TrainerId,

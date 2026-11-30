@@ -78,12 +78,10 @@
                 }
             </select></div>
             <div class="col-md-4"><label class="form-label">Başlangıç haftası</label><input name="Week" type="date" value="@Model.Week.ToString("yyyy-MM-dd")" class="form-control" required /></div>
-            <div class="col-md-4"><label class="form-label">Saat</label><input name="Time" type="time" value="11:00" class="form-control" required /></div>
+            <div class="col-md-4"><label class="form-label">Varsayılan saat</label><input name="Time" type="time" value="11:00" class="form-control" required /></div>
             <div class="col-md-4" data-automatic-schedule-field><label class="form-label" for="automaticScheduleLength">Program süresi (otomatik)</label><output id="automaticScheduleLength" class="form-control" data-automatic-schedule-length aria-live="polite">Üye seçin</output></div>
             <div class="col-md-4" data-manual-schedule-field hidden><label class="form-label" for="manualScheduleWeeks">Hafta sayısı (bitiş tarihi bilinmiyor)</label><input id="manualScheduleWeeks" name="Weeks" type="number" min="1" max="52" value="4" class="form-control" disabled /></div>
-            <fieldset class="col-12"><legend class="fs-6">Sabit günler</legend>
-                @for(var i=0;i<7;i++){ var day=(DayOfWeek)((i+1)%7); <label class="me-3"><input type="checkbox" name="Days" value="@day" /> @culture.DateTimeFormat.GetDayName(day)</label> }
-            </fieldset>
+            <div class="col-12"><partial name="_WeeklyDayTimes" /></div>
             <div class="col-md-4"><label class="form-label">Süre (dakika)</label><input name="DurationMinutes" type="number" min="15" max="240" value="50" class="form-control" required /></div>
             <div class="col-md-8"><label class="form-label">Not</label><input name="Note" maxlength="600" class="form-control" /></div>
             <div class="schedule-account col-12" data-schedule-account aria-live="polite"></div><p class="mb-0" data-schedule-description aria-live="polite">Üyeyi seçin; program süresi paket bitişinden otomatik hesaplanır. Bitiş tarihi bilinmeyen eski üyeler için hafta sayısı girilir.</p>

@@ -10,6 +10,17 @@
         const submit = form.querySelector('button[type="submit"], button:not([type])');
         const review = form.parentElement.querySelector('[data-schedule-credit-review]');
         let controller, timer, ready = false;
+        // Each checked day sends its own time; unchecked days send nothing.
+        // A day's time follows the default time until it is changed by hand.
+        const defaultTime = form.elements.Time;
+        const dayTimes = [...form.querySelectorAll('[data-weekly-day]')]
+            .map(box => ({ box, time: box.closest('.weekly-day')?.querySelector('[data-weekly-day-time]') }))
+            .filter(item => item.time);
+        dayTimes.forEach(({ time }) => time.addEventListener('input', () => { time.dataset.edited = 'true'; }));
+        const syncDayTimes = () => dayTimes.forEach(({ box, time }) => {
+            time.disabled = !box.checked;
+            if (!time.dataset.edited && defaultTime?.value) time.value = defaultTime.value;
+        });
         const showAccount = data => {
             const storedBalance = data.storedBalance ?? data.remainingCredits;
             const summary = data.creditSummary;
@@ -105,6 +116,7 @@
         }
         function sync(event) {
             if (event?.target.name === 'Note') return;
+            syncDayTimes();
             clearTimeout(timer);
             controller?.abort();
             ready = false;

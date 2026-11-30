@@ -173,10 +173,8 @@
                             @foreach (var member in Model.Members) { <option value="@member.Id" data-package-start-utc="@member.MembershipStartsAtUtc?.ToString("yyyy-MM-ddTHH:mm:ss.fff'Z'")" data-package-end-utc="@member.MembershipEndsAtUtc?.ToString("yyyy-MM-ddTHH:mm:ss.fff'Z'")">@member.Name</option> }
                         </select></label>
                         <label>Başlangıç haftası<input name="Week" type="date" value="@Model.WeekStart.ToString("yyyy-MM-dd")" class="form-control" required /></label>
-                        <fieldset><legend class="fs-6">Sabit günler</legend>
-                            @for (var i = 0; i < 7; i++) { var day = (DayOfWeek)((i + 1) % 7); <label class="me-2"><input name="Days" type="checkbox" value="@day" /> @System.Globalization.CultureInfo.GetCultureInfo("tr-TR").DateTimeFormat.GetDayName(day)</label> }
-                        </fieldset>
-                        <label>Saat<input name="Time" type="time" value="11:00" class="form-control" required /></label>
+                        <label>Varsayılan saat<input name="Time" type="time" value="11:00" class="form-control" required /></label>
+                        <partial name="_WeeklyDayTimes" />
                         <div data-automatic-schedule-field><label for="automaticScheduleLength">Program süresi (otomatik)</label><output id="automaticScheduleLength" class="form-control" data-automatic-schedule-length aria-live="polite">Üye seçin</output></div>
                         <div data-manual-schedule-field hidden><label for="manualScheduleWeeks">Hafta sayısı (bitiş tarihi bilinmiyor)</label><input id="manualScheduleWeeks" name="Weeks" type="number" min="1" max="52" value="4" class="form-control" disabled /></div>
                         <label>Süre (dakika)<input name="DurationMinutes" type="number" min="15" max="240" value="50" class="form-control" required /></label>

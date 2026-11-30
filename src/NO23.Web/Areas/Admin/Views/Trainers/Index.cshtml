@@ -199,15 +199,13 @@
 
                                 @if (trainer.HasPanelAccount && trainer.HasPassword)
                                 {
-                                    <span class="admin-trainer-panel-status is-linked">
-
-                                        <span aria-hidden="true">
-                                            ✓
+                                    <div>
+                                        <span class="admin-trainer-panel-status is-linked">
+                                            <span aria-hidden="true">✓</span>
+                                            Hesap bağlı
                                         </span>
-
-                                        Hesap bağlı
-
-                                    </span>
+                                        <div class="mt-2"><a class="admin-trainer-panel-action" asp-action="ResetPassword" asp-route-id="@trainer.Id">Şifre sıfırla →</a></div>
+                                    </div>
                                 }
                                 else if (trainer.HasPanelAccount)
                                 {
