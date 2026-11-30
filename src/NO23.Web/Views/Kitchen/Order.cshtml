@@ -67,7 +67,9 @@
                   asp-controller="Kitchen"
                   asp-action="PlaceOrder"
                   method="post"
-                  data-turkey-location-root>
+                  data-turkey-location-root
+                  data-location-city="@NO23.Web.Services.DeliveryArea.KitchenCity"
+                  data-location-districts="@string.Join(",", NO23.Web.Services.DeliveryArea.KitchenDistricts)">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="menuItemId" value="@Model.ItemId" />
 

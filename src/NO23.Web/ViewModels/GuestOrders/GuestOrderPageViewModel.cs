@@ -40,6 +40,9 @@ public class GuestOrderPageViewModel
 
     public string ClubPickupDisplayName { get; init; } = "NO23 Sports Club";
 
+    // Kitchen: pickup or delivery within Bandırma. Shop: delivery anywhere in Turkey, no pickup (see DeliveryArea).
+    public bool IsKitchenOrder { get; init; }
+
     public GuestOrderInputViewModel Input { get; init; } = new();
 }
 

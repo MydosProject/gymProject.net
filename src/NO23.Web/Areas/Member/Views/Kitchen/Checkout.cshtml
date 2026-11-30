@@ -72,7 +72,9 @@
                   asp-action="Checkout"
                   method="post"
                   class="member-kitchen-checkout-form"
-                  data-turkey-location-root>
+                  data-turkey-location-root
+                  data-location-city="@NO23.Web.Services.DeliveryArea.KitchenCity"
+                  data-location-districts="@string.Join(",", NO23.Web.Services.DeliveryArea.KitchenDistricts)">
 
                 <input asp-for="KitchenSubscriptionId"
                        type="hidden" />
@@ -113,7 +115,7 @@
                                value="@OrderDeliveryMethod.AddressDelivery" />
                         <span>
                             Adrese teslim
-                            <small>Seçeceğin il ve ilçedeki adresine gönderilir. (@Model.DailyDeliveryFee.ToString("C0") / gün)</small>
+                            <small>Yalnızca @NO23.Web.Services.DeliveryArea.KitchenAreaName içindeki adreslere teslim edilir. (@Model.DailyDeliveryFee.ToString("C0") / gün)</small>
                         </span>
                     </label>
                     <label>

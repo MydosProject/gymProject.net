@@ -76,15 +76,16 @@ public class OrderDeliveryMethodTests
     public async Task ClubPickup_WhenAddressIsNotConfigured_UsesSingleClubFallback()
     {
         await using var dbContext = CreateDbContext();
-        var product = await SeedProductAsync(dbContext);
+        var menuItem = await SeedMenuItemAsync(dbContext);
         var service = new CommerceService(
             dbContext,
             Options.Create(new ClubPickupOptions()));
         var input = ValidInput();
         input.DeliveryMethod = OrderDeliveryMethod.ClubPickup;
 
-        var result = await service.CreateGuestShopOrderAsync(
-            product.Id,
+        // Club pickup is a Kitchen option only.
+        var result = await service.CreateGuestKitchenOrderAsync(
+            menuItem.Id,
             1,
             input);
 
@@ -94,14 +95,13 @@ public class OrderDeliveryMethodTests
         Assert.Equal("NO23 Sports Club", order.DeliveryAddressLine);
         Assert.Equal("NO23 Sports Club", order.DeliveryDistrict);
         Assert.Equal("NO23 Sports Club", order.DeliveryCity);
-        Assert.Equal(4, product.StockQuantity);
     }
 
     [Fact]
     public async Task ClubPickup_UsesConfiguredClubAddressAndPersistsMethod()
     {
         await using var dbContext = CreateDbContext();
-        var product = await SeedProductAsync(dbContext);
+        var menuItem = await SeedMenuItemAsync(dbContext);
         var service = new CommerceService(
             dbContext,
             Options.Create(new ClubPickupOptions
@@ -117,8 +117,8 @@ public class OrderDeliveryMethodTests
         input.District = string.Empty;
         input.City = string.Empty;
 
-        var result = await service.CreateGuestShopOrderAsync(
-            product.Id,
+        var result = await service.CreateGuestKitchenOrderAsync(
+            menuItem.Id,
             1,
             input);
 
@@ -181,6 +181,14 @@ public class OrderDeliveryMethodTests
             errors,
             validateAllProperties: true);
         return errors;
+    }
+
+    private static async Task<KitchenMenuItem> SeedMenuItemAsync(ApplicationDbContext dbContext)
+    {
+        var menuItem = new KitchenMenuItem { Name = "Öğün", Ingredients = "", UnitPrice = 125, IsActive = true };
+        dbContext.KitchenMenuItems.Add(menuItem);
+        await dbContext.SaveChangesAsync();
+        return menuItem;
     }
 
     private static async Task<ShopProduct> SeedProductAsync(

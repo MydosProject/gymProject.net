@@ -919,6 +919,19 @@ public class KitchenController(
                 "nutrition-plan");
         }
 
+        // Kitchen delivers only inside its area; older orders may carry an address outside it.
+        if (paidKitchenOrder.DeliveryMethod == OrderDeliveryMethod.AddressDelivery &&
+            !DeliveryArea.IsInKitchenArea(paidKitchenOrder.DeliveryCity, paidKitchenOrder.DeliveryDistrict))
+        {
+            TempData["ErrorMessage"] =
+                $"Eve teslim yalnızca {DeliveryArea.KitchenAreaName} içindeki adreslere yapılır. Bu gün için salondan teslimi seçebilirsin.";
+
+            return RedirectToAction(
+                nameof(Index),
+                null,
+                "nutrition-plan");
+        }
+
         day.DeliveryMethod =
             KitchenDeliveryMethod.HomeDelivery;
 

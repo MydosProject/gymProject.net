@@ -110,7 +110,7 @@ public class MembershipPricingTests
         Assert.All(await db.CartItems.ToListAsync(), x => Assert.Equal(100, x.UnitPrice));
 
         var result = await commerce.CreateOneTimeOrderFromCartAsync(userId, new DeliveryDetails
-        { FullName = "Test", PhoneNumber = "05555555555", AddressLine = "Test adres", City = "İstanbul", District = "Kadıköy" });
+        { FullName = "Test", PhoneNumber = "05555555555", AddressLine = "Test adres", City = "Balıkesir", District = "Bandırma" });
         Assert.True(result.Succeeded);
         var order = await db.Orders.Include(x => x.Items).SingleAsync();
         Assert.Equal(expected, order.Total);

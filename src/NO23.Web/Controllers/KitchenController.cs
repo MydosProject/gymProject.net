@@ -553,6 +553,7 @@ public class KitchenController(
                 AdditionalIngredients = additionalIngredients,
                 IsPaymentAvailable = paymentSettings.Enabled,
                 ClubPickupDisplayName = clubPickupSettings.EffectiveDisplayName,
+                IsKitchenOrder = true,
                 Input = input ?? new GuestOrderInputViewModel
                 {
                     PaymentMethod = paymentSettings.Enabled ? PaymentMethod.CreditCard : PaymentMethod.Cash

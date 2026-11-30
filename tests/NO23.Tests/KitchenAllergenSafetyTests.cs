@@ -52,7 +52,7 @@ public class KitchenAllergenSafetyTests
         var result = await service.CreateOneTimeOrderFromCartAsync(data.UserId, new DeliveryDetails
         {
             FullName = "Test User", PhoneNumber = "5555555555", AddressLine = "Test adresi",
-            District = "Kadıköy", City = "İstanbul"
+            District = "Bandırma", City = "Balıkesir"
         });
 
         Assert.False(result.Succeeded);

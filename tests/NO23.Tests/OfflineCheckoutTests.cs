@@ -241,12 +241,12 @@ public class OfflineCheckoutTests
     private static GuestOrderInputViewModel GuestInput(PaymentMethod method) => new()
     {
         PaymentMethod = method, FullName = "Test Üye", Email = "test@example.com", PhoneNumber = "05555555555",
-        AddressLine = "Test adresi", City = "İstanbul", District = "Kadıköy", DeliveryTimeSlot = "10:00-13:00"
+        AddressLine = "Test adresi", City = "Balıkesir", District = "Bandırma", DeliveryTimeSlot = "10:00-13:00"
     };
 
     private static DeliveryDetails Delivery() => new()
     {
-        FullName = "Test Üye", PhoneNumber = "05555555555", AddressLine = "Test adresi", City = "İstanbul", District = "Kadıköy"
+        FullName = "Test Üye", PhoneNumber = "05555555555", AddressLine = "Test adresi", City = "Balıkesir", District = "Bandırma"
     };
 
     private static async Task<ShopProduct> SeedProductAsync(ApplicationDbContext db)

@@ -93,7 +93,22 @@ document.addEventListener("DOMContentLoaded", () => {
         const selectedDistrict = districtSelect.dataset.selectedValue ?? "";
 
         try {
-            const provinces = await loadLocationData();
+            // A form can limit the choice (Kitchen delivers only inside its area):
+            // data-location-city="Balıkesir" data-location-districts="Bandırma".
+            const allowedCity = root.dataset.locationCity ?? "";
+            const allowedDistricts = (root.dataset.locationDistricts ?? "")
+                .split(",").map(value => value.trim()).filter(Boolean);
+            const allProvinces = await loadLocationData();
+            const provinces = allowedCity
+                ? allProvinces
+                    .filter(province => province.city === allowedCity)
+                    .map(province => ({
+                        city: province.city,
+                        districts: allowedDistricts.length > 0
+                            ? province.districts.filter(district => allowedDistricts.includes(district))
+                            : province.districts
+                    }))
+                : allProvinces;
             root._turkeyLocationData = provinces;
             citySelect.replaceChildren();
             appendOption(citySelect, "", "İl seçin");
@@ -102,9 +117,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (provinces.some(province => province.city === selectedCity)) {
                 citySelect.value = selectedCity;
+            } else if (provinces.length === 1) {
+                citySelect.value = provinces[0].city;
             }
 
-            populateDistricts(root, selectedDistrict);
+            // With a single allowed district, pick it (also when a saved address was outside the area).
+            const onlyDistricts = allowedCity && provinces.length === 1 ? provinces[0].districts : [];
+            populateDistricts(root, onlyDistricts.length === 1 && !onlyDistricts.includes(selectedDistrict)
+                ? onlyDistricts[0]
+                : selectedDistrict);
             citySelect.addEventListener("change", () =>
                 populateDistricts(root));
             root.dataset.turkeyLocationInitialized = "true";

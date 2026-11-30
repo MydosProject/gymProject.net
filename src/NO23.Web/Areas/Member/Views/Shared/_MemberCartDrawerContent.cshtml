@@ -2,6 +2,10 @@
 @model MemberCartPanelViewModel
 
 @{
+    // Kitchen items: delivery only within Bandırma. Any other product: no club pickup (see DeliveryArea).
+    var cartHasKitchen = Model.CartItems.Any(item => item.ItemType == "KitchenMenuItem");
+    var cartAllowsPickup = !Model.CartItems.Any(item => item.ItemType != "KitchenMenuItem");
+
     string GetCartItemTypeName(string itemType)
     {
         return itemType switch
@@ -88,7 +92,9 @@ else
               method="post"
               class="shop-delivery-form"
               data-member-cart-checkout
-              data-turkey-location-root>
+              data-turkey-location-root
+              data-location-city="@(cartHasKitchen ? NO23.Web.Services.DeliveryArea.KitchenCity : null)"
+              data-location-districts="@(cartHasKitchen ? string.Join(",", NO23.Web.Services.DeliveryArea.KitchenDistricts) : null)">
             <div asp-validation-summary="ModelOnly"
                  class="shop-validation-summary"
                  role="alert"></div>
@@ -112,18 +118,31 @@ else
                 <label>
                     <input asp-for="CheckoutInput.DeliveryMethod"
                            type="radio"
-                           value="@OrderDeliveryMethod.AddressDelivery" />
-                    <span>Adrese teslim</span>
-                </label>
-                <label>
-                    <input asp-for="CheckoutInput.DeliveryMethod"
-                           type="radio"
-                           value="@OrderDeliveryMethod.ClubPickup" />
+                           value="@OrderDeliveryMethod.AddressDelivery"
+                           checked="@(cartAllowsPickup ? null : "checked")" />
                     <span>
-                        Salondan teslim
-                        <small>@Model.ClubPickupDisplayName</small>
+                        Adrese teslim
+                        <small>@(cartHasKitchen
+                            ? $"Sepetinde Kitchen ürünü olduğu için yalnızca {NO23.Web.Services.DeliveryArea.KitchenAreaName} içine teslim edilir."
+                            : "Türkiye'nin her yerine gönderilir.")</small>
                     </span>
                 </label>
+                @if (cartAllowsPickup)
+                {
+                    <label>
+                        <input asp-for="CheckoutInput.DeliveryMethod"
+                               type="radio"
+                               value="@OrderDeliveryMethod.ClubPickup" />
+                        <span>
+                            Salondan teslim
+                            <small>@Model.ClubPickupDisplayName</small>
+                        </span>
+                    </label>
+                }
+                else if (cartHasKitchen)
+                {
+                    <small class="shop-delivery-note">Sepetinde NO23 Shop ürünü olduğu için salondan teslim seçilemez.</small>
+                }
                 <span asp-validation-for="CheckoutInput.DeliveryMethod"></span>
             </fieldset>
 

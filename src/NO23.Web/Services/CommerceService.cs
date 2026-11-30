@@ -230,13 +230,6 @@ public class CommerceService
             return CommerceResult.Fail("Geçerli bir ödeme yöntemi seçmelisin.");
         }
 
-        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails);
-
-        if (!deliveryResult.Succeeded)
-        {
-            return deliveryResult;
-        }
-
         var profile = await GetMemberProfileAsync(userId);
 
         if (profile is null)
@@ -257,6 +250,16 @@ public class CommerceService
         if (cart is null || cart.Items.Count == 0)
         {
             return CommerceResult.Fail("Sepet boş.");
+        }
+
+        // Where the order may go depends on what is in the cart (see DeliveryArea).
+        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails,
+            hasKitchen: cart.Items.Any(item => item.ItemType == CartItemType.KitchenMenuItem),
+            hasOtherProducts: cart.Items.Any(item => item.ItemType != CartItemType.KitchenMenuItem));
+
+        if (!deliveryResult.Succeeded)
+        {
+            return deliveryResult;
         }
 
         // A delivery time slot only applies when the cart contains Kitchen items.
@@ -368,7 +371,7 @@ public class CommerceService
             return CommerceResult.Fail("Geçerli bir ödeme yöntemi seçmelisin.");
         }
 
-        var deliveryResult = NormalizeDeliveryDetails(addressDetails);
+        var deliveryResult = NormalizeDeliveryDetails(addressDetails, hasKitchen: true, hasOtherProducts: false);
         if (!deliveryResult.Succeeded)
         {
             return deliveryResult;
@@ -517,7 +520,7 @@ public class CommerceService
 
         var deliveryDetails = BuildDeliveryDetails(input);
         deliveryDetails.DeliveryTimeSlot = null;
-        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails);
+        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: false, hasOtherProducts: true);
 
         if (!deliveryResult.Succeeded)
         {
@@ -597,7 +600,7 @@ public class CommerceService
         }
 
         var deliveryDetails = BuildDeliveryDetails(input);
-        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails);
+        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: true, hasOtherProducts: false);
 
         if (!deliveryResult.Succeeded)
         {
@@ -837,11 +840,18 @@ public class CommerceService
     }
 
     private CommerceResult NormalizeDeliveryDetails(
-        DeliveryDetails deliveryDetails)
+        DeliveryDetails deliveryDetails,
+        bool hasKitchen,
+        bool hasOtherProducts)
     {
         if (deliveryDetails.DeliveryMethod ==
             OrderDeliveryMethod.ClubPickup)
         {
+            if (DeliveryArea.Check(OrderDeliveryMethod.ClubPickup, null, null, hasKitchen, hasOtherProducts) is { } pickupError)
+            {
+                return CommerceResult.Fail(pickupError);
+            }
+
             deliveryDetails.AddressLine =
                 clubPickupSettings.EffectiveAddressLine;
             deliveryDetails.District =
@@ -869,7 +879,10 @@ public class CommerceService
                 "Adres teslimatı için adres, şehir ve ilçe bilgileri zorunludur.");
         }
 
-        return CommerceResult.Ok();
+        return DeliveryArea.Check(OrderDeliveryMethod.AddressDelivery, deliveryDetails.City,
+                deliveryDetails.District, hasKitchen, hasOtherProducts) is { } areaError
+            ? CommerceResult.Fail(areaError)
+            : CommerceResult.Ok();
     }
 
     private static string GenerateOrderNumber()

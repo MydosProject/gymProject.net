@@ -72,8 +72,8 @@ public class KitchenOrderCustomizationTests
                 FullName = "Test Üye",
                 PhoneNumber = "05555555555",
                 AddressLine = "Test adresi",
-                District = "Kadıköy",
-                City = "İstanbul",
+                District = "Bandırma",
+                City = "Balıkesir",
                 DeliveryDate = DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
                 DeliveryTimeSlot = "10:00-13:00"
             });
@@ -122,8 +122,8 @@ public class KitchenOrderCustomizationTests
         Email = "guest@example.com",
         PhoneNumber = "05555555555",
         AddressLine = "Test adresi",
-        District = "Kadıköy",
-        City = "İstanbul",
+        District = "Bandırma",
+        City = "Balıkesir",
         DeliveryDate = DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
         DeliveryTimeSlot = "10:00-13:00"
     };

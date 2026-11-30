@@ -104,5 +104,10 @@ public class KitchenCheckoutViewModel : IValidatableObject
                 "Seçilen il ve ilçe birbiriyle eşleşmiyor.",
                 [nameof(City), nameof(District)]);
         }
+        else if (!string.IsNullOrWhiteSpace(City) && !string.IsNullOrWhiteSpace(District) &&
+            DeliveryArea.Check(DeliveryMethod, City, District, hasKitchen: true, hasOtherProducts: false) is { } areaError)
+        {
+            yield return new ValidationResult(areaError, [nameof(District)]);
+        }
     }
 }
