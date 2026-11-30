@@ -32,7 +32,10 @@
                 <h1>Siparişler</h1>
                 <p class="admin-page-description">Shop ve Kitchen siparişlerini, teslimat planını ve ödeme durumunu takip et.</p>
             </div>
-            <a asp-action="Overdue" class="btn btn-outline-dark">Gecikmiş taksitler</a>
+            <div class="admin-page-actions">
+                <a asp-controller="PaymentTracking" asp-action="Index" class="btn btn-dark">Ödeme takibi</a>
+                <a asp-action="Overdue" class="btn btn-outline-dark">Gecikmiş taksitler</a>
+            </div>
         </header>
 
         <div class="admin-metrics">

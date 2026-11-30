@@ -1,0 +1,26 @@
+@model ReportBarsViewModel
+@using System.Globalization
+@{
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var max = Model.Rows.Count == 0 ? 0 : Model.Rows.Max(row => row.Amount);
+    var css = Model.IsCollection ? "is-collected" : "is-expense";
+}
+@if (Model.Rows.Count == 0)
+{
+    <div class="admin-empty-row report-empty">@Model.EmptyText</div>
+}
+else
+{
+    @* Ranked bars on one baseline, longest = largest; the figure beside each bar carries the value. *@
+    <ul class="report-bars">
+        @foreach (var row in Model.Rows)
+        {
+            var width = (max <= 0 ? 0 : Math.Max(1, row.Amount / max * 100)).ToString("0.##", CultureInfo.InvariantCulture);
+            <li>
+                <span class="report-bar-name">@row.Label</span>
+                <span class="report-bar-value"><strong>@row.Amount.ToString("N2", culture) ₺</strong> · %@((row.Share * 100).ToString("0.#", culture))</span>
+                <span class="report-bar-track" aria-hidden="true"><span class="report-bar @css" style="width: @width%"></span></span>
+            </li>
+        }
+    </ul>
+}

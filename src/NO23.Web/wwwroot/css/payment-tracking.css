@@ -1,0 +1,623 @@
+/* Admin payment tracking page (Ödeme Takibi). Uses the admin theme variables from admin.css. */
+
+.payment-tracking .payment-month-form {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.payment-tracking .payment-month-form > div {
+    display: flex;
+    gap: 8px;
+}
+
+.payment-tracking .payment-month-form .form-label {
+    margin: 0;
+    color: var(--admin-muted);
+    font-size: .62rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.payment-tracking .payment-link {
+    color: var(--admin-lime);
+    font-size: .72rem;
+    font-weight: 800;
+}
+
+.payment-tracking .payment-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.payment-tracking .payment-metrics article:nth-child(-n + 3) {
+    border-bottom: 1px solid rgba(255, 255, 255, .09);
+}
+
+.payment-tracking .payment-metrics article:nth-child(3n) {
+    border-right: 0;
+}
+
+body.no23-admin-body .payment-tracking .admin-metrics article.is-profit strong,
+.payment-tracking .payment-amount.is-profit {
+    color: #9fd67f;
+}
+
+body.no23-admin-body .payment-tracking .admin-metrics article.is-loss strong,
+.payment-tracking .payment-amount.is-loss {
+    color: #ff9d9d;
+}
+
+.payment-tracking .payment-amount {
+    font-weight: 800;
+}
+
+.payment-tracking .payment-section {
+    max-width: 1480px;
+    margin: 34px auto 0;
+}
+
+.payment-tracking .payment-section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.payment-tracking .payment-section-head h2,
+.payment-tracking .payment-notes h2 {
+    margin: 0;
+    color: var(--admin-copy);
+    font-size: 1.15rem;
+    font-weight: 900;
+    letter-spacing: -.02em;
+}
+
+.payment-tracking .payment-section-head p {
+    max-width: 720px;
+    margin: 6px 0 0;
+    color: var(--admin-muted);
+    font-size: .76rem;
+    line-height: 1.55;
+}
+
+.payment-tracking .payment-section-head p a {
+    color: var(--admin-lime);
+}
+
+.payment-tracking .payment-search {
+    display: flex;
+    gap: 8px;
+    min-width: min(100%, 340px);
+}
+
+.payment-tracking .payment-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.payment-tracking .payment-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 7px 13px;
+    color: var(--admin-muted);
+    background: var(--admin-card);
+    border: 1px solid var(--admin-line);
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.payment-tracking .payment-filter span {
+    padding: 1px 8px;
+    color: var(--admin-copy);
+    background: rgba(255, 255, 255, .07);
+    border-radius: 999px;
+}
+
+.payment-tracking .payment-filter:hover,
+.payment-tracking .payment-filter.is-active {
+    color: var(--admin-copy);
+    border-color: var(--admin-lime);
+}
+
+.payment-tracking .payment-filter.is-active span {
+    color: var(--admin-ink);
+    background: var(--admin-lime);
+}
+
+/* Below 992px tables turn into cards (mobile-tables), so only keep the wide layout on desktop. */
+@media (min-width: 992px) {
+    .payment-tracking .payment-table {
+        min-width: 1080px;
+    }
+
+    .payment-tracking .payment-table td:not(:first-child) {
+        white-space: nowrap;
+    }
+}
+
+body.no23-admin-body .payment-tracking .badge.payment-badge-soon,
+.payment-tracking .badge.payment-badge-soon {
+    color: #ffd38a !important;
+    background: rgba(255, 176, 59, .12) !important;
+    border: 1px solid rgba(255, 176, 59, .3) !important;
+}
+
+.payment-tracking tr.is-selected {
+    box-shadow: inset 3px 0 var(--admin-lime);
+}
+
+.payment-tracking .payment-panel {
+    padding: 18px 20px;
+    background: var(--admin-card);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+}
+
+.payment-tracking .payment-expense-form {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.payment-tracking .payment-expense-fields {
+    display: grid;
+    grid-template-columns: 160px minmax(180px, 1fr) 150px minmax(200px, 2fr) auto;
+    align-items: end;
+    gap: 12px;
+}
+
+.payment-tracking .payment-expense-fields .form-label {
+    margin-bottom: 4px;
+    color: var(--admin-muted);
+    font-size: .68rem;
+    font-weight: 800;
+}
+
+.payment-tracking .payment-notes {
+    max-width: 1480px;
+    margin: 34px auto 0;
+}
+
+.payment-tracking .payment-notes ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    color: var(--admin-muted);
+    font-size: .76rem;
+    line-height: 1.7;
+}
+
+.payment-tracking .payment-notes strong {
+    color: var(--admin-copy);
+}
+
+@media (max-width: 991.98px) {
+    .payment-tracking .admin-page-head {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .payment-tracking .payment-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .payment-tracking .payment-metrics article {
+        border-right: 1px solid rgba(255, 255, 255, .09);
+        border-bottom: 1px solid rgba(255, 255, 255, .09);
+    }
+
+    .payment-tracking .payment-metrics article:nth-child(2n) {
+        border-right: 0;
+    }
+
+    .payment-tracking .payment-section-head {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .payment-tracking .payment-expense-fields {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .payment-tracking .payment-expense-note {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .payment-tracking .payment-metrics,
+    .payment-tracking .payment-expense-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-tracking .payment-metrics article {
+        border-right: 0;
+    }
+
+    .payment-tracking .payment-search {
+        min-width: 0;
+    }
+}
+
+/* ---------- Tabs (Takip / Raporlar) ---------- */
+
+.payment-tracking .payment-tabs {
+    display: flex;
+    gap: 4px;
+    max-width: 1480px;
+    margin: -6px auto 20px;
+    border-bottom: 1px solid var(--admin-line);
+}
+
+.payment-tracking .payment-tabs a {
+    padding: 10px 16px;
+    color: var(--admin-muted);
+    border-bottom: 2px solid transparent;
+    font-size: .78rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.payment-tracking .payment-tabs a:hover,
+.payment-tracking .payment-tabs a.is-active {
+    color: var(--admin-copy);
+    border-bottom-color: var(--admin-lime);
+}
+
+/* ---------- Reports ---------- */
+
+/* Chart colours, validated against the admin card surface (#121512):
+   collections = brand gold step, expenses = blue. */
+.payment-report {
+    --report-collected: #b8893f;
+    --report-expense: #3987e5;
+    --report-grid: rgba(255, 255, 255, .07);
+    --report-axis: rgba(255, 255, 255, .22);
+    --report-good: #9fd67f;
+    --report-bad: #ff9d9d;
+}
+
+.payment-report .report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1480px;
+    margin: 0 auto 10px;
+}
+
+.payment-report .report-filters .payment-filters {
+    margin: 0;
+}
+
+.payment-report .report-custom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 14px;
+    background: var(--admin-card);
+    border: 1px solid var(--admin-line);
+    border-radius: 999px;
+}
+
+.payment-report .report-custom.is-active {
+    border-color: var(--admin-lime);
+}
+
+.payment-report .report-custom label {
+    color: var(--admin-muted);
+    font-size: .68rem;
+    font-weight: 800;
+}
+
+.payment-report .report-custom .form-control {
+    width: auto;
+    min-height: 34px;
+    padding: 4px 10px;
+}
+
+.payment-report .report-caption {
+    max-width: 1480px;
+    margin: 0 auto 14px;
+    color: var(--admin-muted);
+    font-size: .78rem;
+}
+
+.payment-report .report-caption strong {
+    color: var(--admin-copy);
+}
+
+.payment-report .report-caption span {
+    margin-left: 10px;
+}
+
+.payment-report .report-delta {
+    margin-top: 6px;
+    letter-spacing: .04em !important;
+}
+
+body.no23-admin-body .payment-report .report-delta.is-good { color: var(--report-good); }
+body.no23-admin-body .payment-report .report-delta.is-bad { color: var(--report-bad); }
+
+.payment-report .report-card {
+    position: relative;
+    max-width: 1480px;
+    margin: 0 auto 18px;
+    padding: 18px 20px;
+    background: var(--admin-card);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+}
+
+.payment-report .report-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.payment-report .report-card-head h2 {
+    margin: 0;
+    color: var(--admin-copy);
+    font-size: 1.02rem;
+    font-weight: 900;
+    letter-spacing: -.02em;
+}
+
+.payment-report .report-card-head p {
+    margin: 4px 0 0;
+    color: var(--admin-muted);
+    font-size: .72rem;
+}
+
+.payment-report .report-legend {
+    display: flex;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--admin-copy);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.payment-report .report-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.payment-report .report-key {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.payment-report .is-collected { --mark: var(--report-collected); }
+.payment-report .is-expense { --mark: var(--report-expense); }
+.payment-report .report-key,
+.payment-report .report-bar { background: var(--mark); }
+
+.payment-report .report-chart-plot {
+    width: 100%;
+    min-height: 280px;
+}
+
+.payment-report .report-chart-svg {
+    display: block;
+    overflow: visible;
+}
+
+.payment-report .report-grid { stroke: var(--report-grid); stroke-width: 1; }
+.payment-report .report-axis { stroke: var(--report-axis); stroke-width: 1; }
+
+.payment-report .report-tick {
+    fill: var(--admin-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-report .report-column { fill: var(--mark); }
+.payment-report .report-hover-band { fill: rgba(255, 255, 255, .05); }
+.payment-report .report-hit { fill: transparent; cursor: default; outline: none; }
+.payment-report .report-hit:focus-visible { stroke: var(--admin-lime); stroke-width: 1; }
+
+.payment-report .report-chart-tooltip {
+    position: absolute;
+    z-index: 2;
+    min-width: 190px;
+    padding: 10px 12px;
+    background: #0b0e0c;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+
+.payment-report .report-tooltip-title {
+    margin: 0 0 6px;
+    color: var(--admin-muted);
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.payment-report .report-tooltip-row {
+    display: grid;
+    grid-template-columns: 14px auto 1fr;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 0;
+    color: var(--admin-muted);
+    font-size: .74rem;
+}
+
+.payment-report .report-tooltip-row strong {
+    color: var(--admin-copy);
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-report .report-tooltip-key {
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--mark, var(--admin-muted));
+}
+
+.payment-report .report-table-toggle {
+    margin-top: 10px;
+}
+
+.payment-report .report-table-toggle summary {
+    color: var(--admin-lime);
+    font-size: .74rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.payment-report .report-table-toggle .table {
+    margin-top: 10px !important;
+}
+
+.payment-report .report-empty {
+    padding: 28px 0;
+    text-align: center;
+}
+
+.payment-report .report-grid-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    max-width: 1480px;
+    margin: 0 auto;
+}
+
+.payment-report .report-grid-cards .report-card {
+    margin: 0;
+}
+
+.payment-report .report-bars,
+.payment-report .report-top {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.payment-report .report-bars li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+}
+
+.payment-report .report-bar-name {
+    color: var(--admin-copy);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.payment-report .report-bar-value {
+    color: var(--admin-muted);
+    font-size: .76rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.payment-report .report-bar-value strong {
+    color: var(--admin-copy);
+}
+
+.payment-report .report-bar-track {
+    grid-column: 1 / -1;
+    display: block;
+    height: 10px;
+}
+
+.payment-report .report-bar {
+    display: block;
+    height: 10px;
+    border-radius: 0 4px 4px 0;
+}
+
+.payment-report .report-top {
+    counter-reset: rank;
+}
+
+.payment-report .report-top li {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--admin-line);
+    counter-increment: rank;
+}
+
+.payment-report .report-top li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.payment-report .report-top li::before {
+    content: counter(rank);
+    grid-row: span 2;
+    color: var(--admin-muted);
+    font-size: .74rem;
+    font-weight: 800;
+}
+
+.payment-report .report-top a,
+.payment-report .report-top span {
+    color: var(--admin-copy);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.payment-report .report-top small {
+    grid-column: 2;
+    grid-row: 2;
+    color: var(--admin-muted);
+    font-size: .7rem;
+}
+
+.payment-report .report-top strong {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--admin-copy);
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 991.98px) {
+    .payment-report .report-grid-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .payment-report .report-custom {
+        border-radius: var(--admin-radius);
+    }
+
+    .payment-report .report-custom .form-control {
+        flex: 1 1 130px;
+    }
+
+    .payment-report .report-caption span {
+        display: block;
+        margin: 4px 0 0;
+    }
+}

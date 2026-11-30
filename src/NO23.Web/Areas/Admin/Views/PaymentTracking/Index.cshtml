@@ -1,0 +1,269 @@
+@model PaymentTrackingViewModel
+@using System.Globalization
+@using NO23.Web.Services
+@{
+    ViewData["Title"] = "Ödeme Takibi";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var report = Model.Report;
+    var current = report.Current;
+    var monthKey = report.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    var isCurrentMonth = report.Month == PaymentTracking.MonthStart(report.Today);
+    var customers = Model.VisibleCustomers;
+    var expenseErrors = ViewData["ExpenseErrors"] as List<string>;
+    string Money(decimal value) => value.ToString("N2", culture) + " ₺";
+    string MonthName(DateOnly month) => culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
+    string NetClass(decimal value) => value < 0 ? "is-loss" : value > 0 ? "is-profit" : string.Empty;
+    string DaysLeft(int days) => days switch { 0 => "Bugün", 1 => "Yarın", _ => $"{days} gün" };
+    (string Label, string Css) StateBadge(PaymentCustomerState state) => state switch
+    {
+        PaymentCustomerState.Overdue => ("Gecikmiş", "text-bg-danger"),
+        PaymentCustomerState.DueSoon => ("Vadesi yaklaşıyor", "payment-badge-soon"),
+        PaymentCustomerState.Open => ("Taksidi sürüyor", "text-bg-secondary"),
+        _ => ("Ödemesi tamam", "text-bg-success")
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/payment-tracking.css" asp-append-version="true" />
+}
+<section class="admin-page payment-tracking">
+    <div class="container">
+        <header class="admin-page-head">
+            <div>
+                <p class="admin-eyebrow">OPERASYON / ÖDEME TAKİBİ</p>
+                <h1>Ödeme Takibi</h1>
+                <p class="admin-page-description">Tahsilatları, vadesi yaklaşan ve geciken taksitleri, giderleri ve aylık kâr / zararı tek ekrandan takip et.</p>
+            </div>
+            <form method="get" asp-action="Index" class="payment-month-form">
+                <label for="month" class="form-label">Gösterilen ay</label>
+                <div>
+                    <input id="month" name="month" type="month" class="form-control" value="@monthKey" required />
+                    <button type="submit" class="btn btn-dark">Göster</button>
+                </div>
+                @if (!isCurrentMonth)
+                { <a asp-action="Index" class="payment-link">Bu aya dön</a> }
+            </form>
+        </header>
+        <partial name="_Tabs" />
+
+        @if (TempData["SuccessMessage"] is string success)
+        { <div class="alert alert-success" role="status">@success</div> }
+        @if (TempData["ErrorMessage"] is string error)
+        { <div class="alert alert-danger" role="alert">@error</div> }
+
+        <div class="admin-metrics payment-metrics">
+            <article><span>@MonthName(report.Month) · tahsilat</span><strong>@Money(current.Collected)</strong><small>@current.ReceiptCount ödeme kaydı</small></article>
+            <article><span>@MonthName(report.Month) · gider</span><strong>@Money(current.Expenses)</strong><small>@report.Expenses.Count gider kaydı</small></article>
+            <article class="@NetClass(current.Net)"><span>Net kâr / zarar</span><strong>@Money(current.Net)</strong><small>Tahsilat − gider</small></article>
+            <article><span>@MonthName(report.Month) · vadesi gelen</span><strong>@Money(report.MonthDue)</strong><small>Tahsil edilen @Money(report.MonthDueCollected) · kalan @Money(report.MonthDueRemaining)</small></article>
+            <article class="@(report.OverdueCount > 0 ? "is-loss" : string.Empty)"><span>Gecikmiş · bugün itibarıyla</span><strong>@Money(report.OverdueAmount)</strong><small>@report.OverdueCount taksit · @report.OverdueCustomers kişi</small></article>
+            <article><span>Önümüzdeki @PaymentTracking.UpcomingDays gün</span><strong>@Money(report.UpcomingAmount)</strong><small>@report.UpcomingCount taksit bekleniyor</small></article>
+        </div>
+
+        <section class="payment-section" id="musteriler" aria-labelledby="customers-title">
+            <div class="payment-section-head">
+                <div>
+                    <h2 id="customers-title">Müşteriler</h2>
+                    <p>Ödeme kaydı olan tüm üye ve müşteriler. Toplam açık alacak: <strong>@Money(report.TotalOutstanding)</strong></p>
+                </div>
+                <form method="get" asp-action="Index" asp-fragment="musteriler" class="payment-search" role="search">
+                    <input type="hidden" name="month" value="@monthKey" />
+                    <input type="hidden" name="filter" value="@Model.Filter" />
+                    <label for="customer-search" class="visually-hidden">Müşteri ara</label>
+                    <input id="customer-search" name="q" type="search" class="form-control" value="@Model.Search" placeholder="İsim veya telefon ara" />
+                    <button type="submit" class="btn btn-outline-dark">Ara</button>
+                </form>
+            </div>
+            <nav class="payment-filters" aria-label="Müşteri filtresi">
+                @foreach (var item in PaymentTrackingViewModel.Filters)
+                {
+                    <a asp-action="Index" asp-route-month="@monthKey" asp-route-filter="@item.Key" asp-route-q="@Model.Search" asp-fragment="musteriler"
+                       class="payment-filter @(Model.Filter == item.Key ? "is-active" : string.Empty)"
+                       aria-current="@(Model.Filter == item.Key ? "page" : null)">@item.Label <span>@Model.CountFor(item.State)</span></a>
+                }
+            </nav>
+            <div class="table-responsive admin-table-card">
+                <table class="table align-middle mb-0 payment-table">
+                    <thead><tr><th>Üye / müşteri</th><th>Toplam satış</th><th>Ödenen</th><th>Kalan</th><th>Gecikmiş</th><th>Sonraki vade</th><th>Son ödeme</th><th>Durum</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        @if (customers.Count == 0)
+                        { <tr><td colspan="9"><div class="admin-empty-row">Bu filtreye uygun müşteri bulunmuyor.</div></td></tr> }
+                        @foreach (var customer in customers)
+                        {
+                            var badge = StateBadge(customer.State);
+                            <tr>
+                                <td data-label="Üye / müşteri">
+                                    @if (customer.MemberId is { } memberId)
+                                    { <a asp-controller="Members" asp-action="Payments" asp-route-id="@memberId"><strong>@customer.Name</strong></a> }
+                                    else
+                                    { <strong>@customer.Name</strong> <small class="admin-cell-note">Misafir</small> }
+                                    <small class="admin-cell-note d-block">@customer.Phone · @customer.OrderCount kayıt</small>
+                                </td>
+                                <td data-label="Toplam satış">@Money(customer.Sold)</td>
+                                <td data-label="Ödenen">@Money(customer.Collected)</td>
+                                <td data-label="Kalan"><strong>@Money(customer.Outstanding)</strong></td>
+                                <td data-label="Gecikmiş">
+                                    @if (customer.OverdueCount > 0)
+                                    { <span class="payment-amount is-loss">@Money(customer.OverdueAmount)</span> <small class="admin-cell-note d-block">@customer.OverdueCount taksit</small> }
+                                    else
+                                    { <span class="text-muted">—</span> }
+                                </td>
+                                <td data-label="Sonraki vade">
+                                    @if (customer.NextDueDate is { } nextDue)
+                                    { <text>@nextDue.ToString("dd.MM.yyyy")</text> <small class="admin-cell-note d-block">@Money(customer.NextDueAmount) · @DaysLeft(nextDue.DayNumber - report.Today.DayNumber)</small> }
+                                    else
+                                    { <span class="text-muted">—</span> }
+                                </td>
+                                <td data-label="Son ödeme">@(customer.LastPaymentDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                <td data-label="Durum"><span class="badge @badge.Css">@badge.Label</span></td>
+                                <td data-label="İşlem">
+                                    @if (customer.CollectOrderId is { } orderId)
+                                    { <a class="btn btn-dark btn-sm" asp-controller="Orders" asp-action="Payment" asp-route-id="@orderId">Tahsilat kaydet</a> }
+                                    else if (customer.MemberId is { } historyId)
+                                    { <a class="btn btn-outline-dark btn-sm" asp-controller="Members" asp-action="Payments" asp-route-id="@historyId">Ödeme geçmişi</a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="payment-section" id="yaklasan" aria-labelledby="upcoming-title">
+            <div class="payment-section-head">
+                <div>
+                    <h2 id="upcoming-title">Vadesi yaklaşan taksitler</h2>
+                    <p>Bugünden itibaren @PaymentTracking.UpcomingDays gün içinde vadesi gelen, henüz tahsil edilmemiş taksitler. Gecikenler için <a asp-controller="Orders" asp-action="Overdue">gecikmiş taksitler</a> sayfasına bakın.</p>
+                </div>
+            </div>
+            <div class="table-responsive admin-table-card">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Vade</th><th>Kalan</th><th>Üye / müşteri</th><th>Telefon</th><th>Kayıt</th><th>Taksit</th><th>Tutar</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        @if (report.Upcoming.Count == 0)
+                        { <tr><td colspan="8"><div class="admin-empty-row">Önümüzdeki @PaymentTracking.UpcomingDays gün içinde vadesi gelen taksit yok.</div></td></tr> }
+                        @foreach (var row in report.Upcoming)
+                        {
+                            <tr>
+                                <td data-label="Vade"><strong>@row.DueDate.ToString("dd.MM.yyyy")</strong></td>
+                                <td data-label="Kalan"><span class="badge @(row.DaysLeft <= PaymentTracking.DueSoonDays ? "payment-badge-soon" : "text-bg-secondary")">@DaysLeft(row.DaysLeft)</span></td>
+                                <td data-label="Üye / müşteri">
+                                    @if (row.MemberId is { } memberId)
+                                    { <a asp-controller="Members" asp-action="Payments" asp-route-id="@memberId">@row.CustomerName</a> }
+                                    else
+                                    { @row.CustomerName }
+                                </td>
+                                <td data-label="Telefon">@row.Phone</td>
+                                <td data-label="Kayıt">@row.Description</td>
+                                <td data-label="Taksit">@row.Number / @row.InstallmentCount</td>
+                                <td data-label="Tutar"><strong>@Money(row.Amount)</strong></td>
+                                <td data-label="İşlem"><a class="btn btn-outline-dark btn-sm" asp-controller="Orders" asp-action="Payment" asp-route-id="@row.OrderId">Ödeme detayı</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="payment-section" id="kar-zarar" aria-labelledby="trend-title">
+            <div class="payment-section-head">
+                <div>
+                    <h2 id="trend-title">Aylık kâr / zarar</h2>
+                    <p>Son @PaymentTracking.TrendMonths ay. Net = o ay yapılan tahsilatlar − o ay girilen giderler.</p>
+                </div>
+            </div>
+            <div class="table-responsive admin-table-card">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Ay</th><th>Tahsilat</th><th>Gider</th><th>Net kâr / zarar</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var row in report.Trend.Reverse())
+                        {
+                            <tr class="@(row.Month == report.Month ? "is-selected" : string.Empty)">
+                                <td data-label="Ay"><strong>@MonthName(row.Month)</strong></td>
+                                <td data-label="Tahsilat">@Money(row.Collected) <small class="admin-cell-note d-block">@row.ReceiptCount ödeme</small></td>
+                                <td data-label="Gider">@Money(row.Expenses)</td>
+                                <td data-label="Net kâr / zarar"><span class="payment-amount @NetClass(row.Net)">@Money(row.Net)</span></td>
+                                <td data-label="">
+                                    @if (row.Month != report.Month)
+                                    { <a asp-action="Index" asp-route-month="@row.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)" class="payment-link">Bu ayı göster</a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="payment-section" id="giderler" aria-labelledby="expenses-title">
+            <div class="payment-section-head">
+                <div>
+                    <h2 id="expenses-title">Giderler · @MonthName(report.Month)</h2>
+                    <p>Kira, maaş, malzeme gibi ödemeleri buraya girin; kâr / zarar bu kayıtlardan hesaplanır.</p>
+                </div>
+            </div>
+            <form method="post" asp-action="AddExpense" class="payment-panel payment-expense-form" data-submit-once>
+                @if (expenseErrors is { Count: > 0 })
+                {
+                    <div class="alert alert-danger mb-0" role="alert">@foreach (var message in expenseErrors) { <div>@message</div> }</div>
+                }
+                <div class="payment-expense-fields">
+                    <div>
+                        <label asp-for="NewExpense.Date" class="form-label"></label>
+                        <input asp-for="NewExpense.Date" type="date" class="form-control" max="@report.Today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div>
+                        <label asp-for="NewExpense.Category" class="form-label"></label>
+                        <select asp-for="NewExpense.Category" asp-items="Html.GetEnumSelectList<ExpenseCategory>()" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label asp-for="NewExpense.Amount" class="form-label"></label>
+                        <input asp-for="NewExpense.Amount" type="number" min="0.01" step="0.01" class="form-control" required />
+                    </div>
+                    <div class="payment-expense-note">
+                        <label asp-for="NewExpense.Description" class="form-label"></label>
+                        <input asp-for="NewExpense.Description" class="form-control" maxlength="300" placeholder="Opsiyonel, ör. Aralık kirası" />
+                    </div>
+                    <button type="submit" class="btn btn-dark">Gider ekle</button>
+                </div>
+            </form>
+            <div class="table-responsive admin-table-card">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        @if (report.Expenses.Count == 0)
+                        { <tr><td colspan="5"><div class="admin-empty-row">@MonthName(report.Month) için gider girilmedi.</div></td></tr> }
+                        @foreach (var expense in report.Expenses)
+                        {
+                            <tr>
+                                <td data-label="Tarih">@expense.Date.ToString("dd.MM.yyyy")</td>
+                                <td data-label="Kategori"><span class="admin-status">@expense.Category.GetDisplayName()</span></td>
+                                <td data-label="Açıklama">@(expense.Description ?? "—")</td>
+                                <td data-label="Tutar"><strong>@Money(expense.Amount)</strong></td>
+                                <td data-label="İşlem">
+                                    <form method="post" asp-action="DeleteExpense" data-submit-once data-confirm="@($"{expense.Date:dd.MM.yyyy} tarihli {Money(expense.Amount)} tutarındaki gider silinsin mi?")">
+                                        <input type="hidden" name="id" value="@expense.Id" />
+                                        <input type="hidden" name="month" value="@monthKey" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    @if (report.Expenses.Count > 0)
+                    {
+                        <tfoot><tr><td colspan="3"><strong>Toplam</strong></td><td colspan="2"><strong>@Money(current.Expenses)</strong></td></tr></tfoot>
+                    }
+                </table>
+            </div>
+        </section>
+
+        <aside class="payment-panel payment-notes">
+            <h2>Rakamlar nasıl hesaplanıyor?</h2>
+            <ul>
+                <li><strong>Tahsilat:</strong> taksitlerde kaydedilen tahsilat tarihi, kartlı ödemelerde ödemenin tamamlandığı gün esas alınır. İade edilen ödemeler tahsilata sayılmaz.</li>
+                <li><strong>Vadesi gelen / gecikmiş / yaklaşan:</strong> iptal veya iade edilmemiş taksitli ödeme planlarındaki taksitlerdir.</li>
+                <li><strong>Gider ve kâr / zarar:</strong> yalnızca bu sayfada girilen giderler hesaba katılır. Net = tahsilat − gider.</li>
+                <li>Tüm tarihler kulüp saatine (İstanbul) göredir.</li>
+            </ul>
+        </aside>
+    </div>
+</section>

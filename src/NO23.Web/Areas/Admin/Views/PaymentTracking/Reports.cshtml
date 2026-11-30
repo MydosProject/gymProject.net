@@ -1,0 +1,191 @@
+@model NO23.Web.Services.PaymentReport
+@using System.Globalization
+@using System.Text.Json
+@using NO23.Web.Services
+@{
+    ViewData["Title"] = "Ödeme Raporları";
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+    var window = Model.Window;
+    var now = Model.Current;
+    var prior = Model.Prior;
+    string Money(decimal value) => value.ToString("N2", culture) + " ₺";
+    string Percent(decimal value) => "%" + (value * 100).ToString("0.#", culture);
+    string Range(ReportRange range) => range.Start == range.End ? range.Start.ToString("dd.MM.yyyy") : $"{range.Start:dd.MM.yyyy} – {range.End:dd.MM.yyyy}";
+    // Change against the previous period: arrow + figure, coloured by whether the change is good.
+    (string Text, string Css) Change(decimal current, decimal previous, bool upIsGood, bool asMoney = false)
+    {
+        if (current == previous) return ("Önceki dönemle aynı", "is-flat");
+        var up = current > previous;
+        var css = up == upIsGood ? "is-good" : "is-bad";
+        var arrow = up ? "▲" : "▼";
+        if (asMoney || previous <= 0)
+            return previous == 0 && !asMoney
+                ? ($"{arrow} Önceki dönemde yoktu", css)
+                : ($"{arrow} {Money(Math.Abs(current - previous))}", css);
+        return ($"{arrow} {Percent(Math.Abs(current - previous) / previous)}", css);
+    }
+    // A rate changes by percentage points, not by a percentage of itself.
+    (string Text, string Css) RateChange(decimal? current, decimal? previous)
+    {
+        if (current is not { } a || previous is not { } b) return ("Karşılaştırma yok", "is-flat");
+        if (a == b) return ("Önceki dönemle aynı", "is-flat");
+        return ($"{(a > b ? "▲" : "▼")} {(Math.Abs(a - b) * 100).ToString("0.#", culture)} puan", a > b ? "is-good" : "is-bad");
+    }
+    var tiles = new[]
+    {
+        (Label: "Tahsilat", Value: Money(now.Collected), Note: $"{now.ReceiptCount} ödeme", Delta: Change(now.Collected, prior.Collected, true), Css: string.Empty),
+        (Label: "Gider", Value: Money(now.Expenses), Note: "Girilen giderler", Delta: Change(now.Expenses, prior.Expenses, false), Css: string.Empty),
+        (Label: "Net kâr / zarar", Value: Money(now.Net), Note: "Tahsilat − gider", Delta: Change(now.Net, prior.Net, true, asMoney: true), Css: now.Net < 0 ? "is-loss" : now.Net > 0 ? "is-profit" : string.Empty),
+        (Label: "Yeni satış", Value: Money(now.Sales), Note: $"{now.SalesCount} satış kaydı", Delta: Change(now.Sales, prior.Sales, true), Css: string.Empty),
+        (Label: "Yeni müşteri", Value: now.NewCustomers.ToString(culture), Note: "İlk alışverişini yapan", Delta: Change(now.NewCustomers, prior.NewCustomers, true), Css: string.Empty),
+        (Label: "Vadesi gelenin tahsili", Value: now.CollectionRate is { } rate ? Percent(rate) : "—",
+            Note: now.DueAmount == 0 ? "Bu dönemde vadesi gelen taksit yok" : $"{Money(now.DueCollected)} / {Money(now.DueAmount)}",
+            Delta: RateChange(now.CollectionRate, prior.CollectionRate), Css: string.Empty)
+    };
+    var hasChart = Model.Buckets.Any(bucket => bucket.Collected != 0 || bucket.Expenses != 0);
+    var chartData = JsonSerializer.Serialize(Model.Buckets.Select(bucket => new { l = bucket.Label, t = bucket.LongLabel, c = bucket.Collected, e = bucket.Expenses }));
+    var unitText = Model.Unit switch { BucketUnit.Day => "Günlük", BucketUnit.Week => "Haftalık", _ => "Aylık" };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/payment-tracking.css" asp-append-version="true" />
+}
+<section class="admin-page payment-tracking payment-report">
+    <div class="container">
+        <header class="admin-page-head">
+            <div>
+                <p class="admin-eyebrow">OPERASYON / ÖDEME TAKİBİ</p>
+                <h1>Raporlar</h1>
+                <p class="admin-page-description">Seçilen dönemin tahsilat, gider, satış ve müşteri rakamları; bir önceki eşit dönemle karşılaştırmalı.</p>
+            </div>
+        </header>
+        <partial name="_Tabs" />
+
+        <div class="report-filters">
+            <nav class="payment-filters" aria-label="Rapor dönemi">
+                @foreach (var item in PaymentReports.Periods.Where(item => item.Key != "custom"))
+                {
+                    <a asp-action="Reports" asp-route-period="@item.Key" class="payment-filter @(window.Key == item.Key ? "is-active" : string.Empty)"
+                       aria-current="@(window.Key == item.Key ? "page" : null)">@item.Label</a>
+                }
+            </nav>
+            <form method="get" asp-action="Reports" class="report-custom @(window.Key == "custom" ? "is-active" : string.Empty)">
+                <input type="hidden" name="period" value="custom" />
+                <label for="report-from">Başlangıç</label>
+                <input id="report-from" name="from" type="date" class="form-control" value="@window.Range.Start.ToString("yyyy-MM-dd")" required />
+                <label for="report-to">Bitiş</label>
+                <input id="report-to" name="to" type="date" class="form-control" value="@window.Range.End.ToString("yyyy-MM-dd")" required />
+                <button type="submit" class="btn btn-outline-dark">Uygula</button>
+            </form>
+        </div>
+        <p class="report-caption">
+            <strong>@window.Label</strong> · @Range(window.Range)
+            <span>Karşılaştırma: @Range(window.Previous)</span>
+        </p>
+
+        <div class="admin-metrics payment-metrics report-tiles">
+            @foreach (var tile in tiles)
+            {
+                <article class="@tile.Css">
+                    <span>@tile.Label</span>
+                    <strong>@tile.Value</strong>
+                    <small>@tile.Note</small>
+                    <small class="report-delta @tile.Delta.Css">@tile.Delta.Text</small>
+                </article>
+            }
+        </div>
+
+        <figure class="report-card" data-report-chart>
+            <figcaption class="report-card-head">
+                <div>
+                    <h2>Tahsilat ve gider</h2>
+                    <p>@unitText · tutarlar ₺</p>
+                </div>
+                <ul class="report-legend" aria-label="Seriler">
+                    <li><span class="report-key is-collected" aria-hidden="true"></span>Tahsilat</li>
+                    <li><span class="report-key is-expense" aria-hidden="true"></span>Gider</li>
+                </ul>
+            </figcaption>
+            @if (hasChart)
+            {
+                <div class="report-chart-plot" role="img" aria-label="@($"{window.Label}: {unitText.ToLower(culture)} tahsilat ve gider grafiği. Değerler aşağıdaki tabloda.")"></div>
+                <div class="report-chart-tooltip" role="status" hidden></div>
+                <script type="application/json" id="report-chart-data">@Html.Raw(chartData)</script>
+            }
+            else
+            {
+                <div class="admin-empty-row report-empty">Bu dönemde tahsilat veya gider kaydı yok.</div>
+            }
+            <details class="report-table-toggle">
+                <summary>Tablo olarak göster</summary>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Dönem</th><th>Tahsilat</th><th>Gider</th><th>Net</th></tr></thead>
+                        <tbody>
+                            @foreach (var bucket in Model.Buckets)
+                            {
+                                <tr>
+                                    <td data-label="Dönem">@bucket.LongLabel</td>
+                                    <td data-label="Tahsilat">@Money(bucket.Collected)</td>
+                                    <td data-label="Gider">@Money(bucket.Expenses)</td>
+                                    <td data-label="Net"><span class="payment-amount @(bucket.Net < 0 ? "is-loss" : bucket.Net > 0 ? "is-profit" : string.Empty)">@Money(bucket.Net)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><td><strong>Toplam</strong></td><td><strong>@Money(now.Collected)</strong></td><td><strong>@Money(now.Expenses)</strong></td><td><strong>@Money(now.Net)</strong></td></tr></tfoot>
+                    </table>
+                </div>
+            </details>
+        </figure>
+
+        <div class="report-grid-cards">
+            <section class="report-card" aria-labelledby="by-category-title">
+                <div class="report-card-head"><div><h2 id="by-category-title">Tahsilat · neye göre</h2><p>Satılan paket ve ürün türüne göre</p></div></div>
+                @await Html.PartialAsync("_ReportBars", new ReportBarsViewModel(Model.ByCategory, true, "Bu dönemde tahsilat yok."))
+            </section>
+            <section class="report-card" aria-labelledby="by-method-title">
+                <div class="report-card-head"><div><h2 id="by-method-title">Tahsilat · ödeme yöntemi</h2><p>Kart, nakit ve havale dağılımı</p></div></div>
+                @await Html.PartialAsync("_ReportBars", new ReportBarsViewModel(Model.ByMethod, true, "Bu dönemde tahsilat yok."))
+            </section>
+            <section class="report-card" aria-labelledby="expense-category-title">
+                <div class="report-card-head"><div><h2 id="expense-category-title">Giderler · kategoriye göre</h2><p>Ödeme Takibi sayfasında girilen giderler</p></div></div>
+                @await Html.PartialAsync("_ReportBars", new ReportBarsViewModel(Model.ExpensesByCategory, false, "Bu dönemde gider girilmedi."))
+            </section>
+            <section class="report-card" aria-labelledby="top-customers-title">
+                <div class="report-card-head"><div><h2 id="top-customers-title">En çok ödeme yapanlar</h2><p>Dönem içinde tahsil edilen tutara göre ilk 10</p></div></div>
+                @if (Model.TopCustomers.Count == 0)
+                { <div class="admin-empty-row report-empty">Bu dönemde tahsilat yok.</div> }
+                else
+                {
+                    <ol class="report-top">
+                        @foreach (var customer in Model.TopCustomers)
+                        {
+                            <li>
+                                @if (customer.MemberId is { } memberId)
+                                { <a asp-controller="Members" asp-action="Payments" asp-route-id="@memberId">@customer.Name</a> }
+                                else
+                                { <span>@customer.Name</span> }
+                                <small>@customer.ReceiptCount ödeme</small>
+                                <strong>@Money(customer.Collected)</strong>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+
+        <aside class="payment-panel payment-notes">
+            <h2>Rakamlar nasıl hesaplanıyor?</h2>
+            <ul>
+                <li><strong>Tahsilat:</strong> paranın alındığı gün sayılır (taksitte tahsilat tarihi, kartta ödemenin tamamlandığı gün). İade edilen ödemeler sayılmaz.</li>
+                <li><strong>Yeni satış:</strong> dönem içinde oluşturulan, iptal veya iade edilmemiş kayıtların toplam tutarı; ödemesi henüz alınmamış olabilir.</li>
+                <li><strong>Yeni müşteri:</strong> ilk geçerli alışverişi bu dönemde olan üye veya müşteri.</li>
+                <li><strong>Vadesi gelenin tahsili:</strong> dönem içinde vadesi gelen taksitlerin bugüne kadar ödenen kısmı.</li>
+                <li><strong>Karşılaştırma:</strong> bir önceki aynı uzunluktaki dönemle yapılır (ör. bu ayın ilk 10 günü, geçen ayın ilk 10 günüyle).</li>
+                <li>Karışık sepetlerde (ör. Kitchen + Shop) tahsilat, kalemlerin tutarına göre paylaştırılır. Tüm tarihler kulüp saatine (İstanbul) göredir.</li>
+            </ul>
+        </aside>
+    </div>
+</section>
+@section Scripts {
+    <script src="~/js/payment-report-chart.js" asp-append-version="true"></script>
+}

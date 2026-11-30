@@ -1,0 +1,8 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var onReports = string.Equals(action, "Reports", StringComparison.OrdinalIgnoreCase);
+}
+<nav class="payment-tabs" aria-label="Ödeme sayfaları">
+    <a asp-action="Index" class="@(onReports ? string.Empty : "is-active")" aria-current="@(onReports ? null : "page")">Takip</a>
+    <a asp-action="Reports" class="@(onReports ? "is-active" : string.Empty)" aria-current="@(onReports ? "page" : null)">Raporlar</a>
+</nav>

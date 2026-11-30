@@ -110,6 +110,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<OrderPaymentInstallment> OrderPaymentInstallments => Set<OrderPaymentInstallment>();
 
+    public DbSet<Expense> Expenses => Set<Expense>();
+
     public DbSet<CommunityEvent> CommunityEvents => Set<CommunityEvent>();
 
     public DbSet<CommunityEventReservation> CommunityEventReservations =>
