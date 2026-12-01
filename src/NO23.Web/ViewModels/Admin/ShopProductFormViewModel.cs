@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using NO23.Web.Infrastructure.Validation;
 
 namespace NO23.Web.ViewModels.Admin;
 
@@ -26,6 +28,7 @@ public class ShopProductFormViewModel
     public string Category { get; set; } = string.Empty;
 
     [Range(0, 100000)]
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))]
     [Display(Name = "Unit price")]
     public decimal UnitPrice { get; set; }
 

@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using NO23.Web.Infrastructure.Validation;
 using NO23.Web.Domain.Enums;
 
 namespace NO23.Web.ViewModels.Admin;
@@ -48,8 +50,8 @@ public class ServicePackageVariantFormViewModel
     [Range(0, 12), Display(Name = "Süreye dahil hediye ay")] public int BonusMonths { get; set; }
     [Display(Name = "Ders hakları her ay yenilenir")] public bool LessonsRenewMonthly { get; set; }
     [Display(Name = "Fiyat teklif ile belirlenir")] public bool PriceOnRequest { get; set; }
-    [Range(0, 10000000), Display(Name = "Aylık fiyat")] public decimal? MonthlyPrice { get; set; }
-    [Range(0, 10000000), Display(Name = "Toplam fiyat")] public decimal TotalPrice { get; set; }
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))] [Range(0, 10000000), Display(Name = "Aylık fiyat")] public decimal? MonthlyPrice { get; set; }
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))] [Range(0, 10000000), Display(Name = "Toplam fiyat")] public decimal TotalPrice { get; set; }
     [Range(0, 500), Display(Name = "PT seansı")] public int PersonalTrainingSessionCount { get; set; }
     [Range(0, 500), Display(Name = "Reformer hakkı")] public int ReformerClassCreditCount { get; set; }
     [Range(0, 500), Display(Name = "Performance hakkı")] public int PerformanceClassCreditCount { get; set; }

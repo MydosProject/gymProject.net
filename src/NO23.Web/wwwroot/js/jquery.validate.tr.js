@@ -22,4 +22,20 @@
         max: $.validator.format("En fazla {0} değerini girebilirsin."),
         min: $.validator.format("En az {0} değerini girmelisin.")
     });
+
+    // Text fields show decimals the Turkish way ("82,5"); the server accepts either separator, so the
+    // browser must too. Values with a comma decimal are checked here, everything else as before.
+    const commaDecimal = /^[+-]?\d+,\d+$/;
+    const asNumber = value => Number(String(value).trim().replace(',', '.'));
+    const methods = $.validator.methods;
+    const original = { number: methods.number, min: methods.min, max: methods.max, range: methods.range };
+    const withComma = (name, check) => function (value, element, param) {
+        return commaDecimal.test(String(value).trim())
+            ? this.optional(element) || check(asNumber(value), param)
+            : original[name].call(this, value, element, param);
+    };
+    methods.number = withComma('number', () => true);
+    methods.min = withComma('min', (value, param) => value >= Number(param));
+    methods.max = withComma('max', (value, param) => value <= Number(param));
+    methods.range = withComma('range', (value, param) => value >= Number(param[0]) && value <= Number(param[1]));
 })(window.jQuery);

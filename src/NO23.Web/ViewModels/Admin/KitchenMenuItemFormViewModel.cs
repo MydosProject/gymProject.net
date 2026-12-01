@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using NO23.Web.Infrastructure.Validation;
 using NO23.Web.Domain.Enums;
 
 namespace NO23.Web.ViewModels.Admin;
@@ -24,6 +26,7 @@ public class KitchenMenuItemFormViewModel : IValidatableObject
     public int Calories { get; set; }
 
     [Range(0, 100000)]
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))]
     [Display(Name = "Fiyat")]
     public decimal UnitPrice { get; set; }
 

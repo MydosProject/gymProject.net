@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using NO23.Web.Infrastructure.Validation;
 using NO23.Web.Domain.Enums;
 using NO23.Web.Services;
 
@@ -54,6 +56,7 @@ public class ExpenseInputViewModel
     [Display(Name = "Kategori")]
     public ExpenseCategory Category { get; set; } = ExpenseCategory.Rent;
 
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))]
     [Display(Name = "Tutar (₺)")]
     public decimal? Amount { get; set; }
 

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 using NO23.Web.Infrastructure.Validation;
 
 namespace NO23.Web.ViewModels.Admin;
@@ -51,6 +52,7 @@ public class MemberEditViewModel
     [Display(Name = "Paket değişikliği türü")]
     public PackageChangeKind? PackageChange { get; set; }
 
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))]
     [Display(Name = "Satış tutarı (₺)")]
     public decimal? PackageChangeAmount { get; set; }
 

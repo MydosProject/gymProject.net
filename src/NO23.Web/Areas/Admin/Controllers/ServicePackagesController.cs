@@ -149,15 +149,18 @@ public class ServicePackagesController(ApplicationDbContext dbContext) : Control
         if (!await dbContext.ServicePackages.AnyAsync(x => x.Id == model.ServicePackageId)) ModelState.AddModelError(string.Empty, "Paket bulunamadı.");
         if (await dbContext.ServicePackageVariants.AnyAsync(x => x.ServicePackageId == model.ServicePackageId && x.Name == model.Name && (!id.HasValue || x.Id != id)))
             ModelState.AddModelError(nameof(model.Name), "Aynı adlı varyant zaten var.");
-        if (!model.PriceOnRequest && model.BillingType == ServicePackageBillingType.MonthlySubscription && model.MonthlyPrice is not > 0)
+        if (!model.PriceOnRequest && model.BillingType == ServicePackageBillingType.MonthlySubscription && model.MonthlyPrice is not > 0 && PriceWasRead(nameof(model.MonthlyPrice)))
             ModelState.AddModelError(nameof(model.MonthlyPrice), "Aylık abonelikte sıfırdan büyük aylık fiyat zorunludur.");
-        if (!model.PriceOnRequest && model.BillingType == ServicePackageBillingType.OneTime && model.TotalPrice <= 0)
+        if (!model.PriceOnRequest && model.BillingType == ServicePackageBillingType.OneTime && model.TotalPrice <= 0 && PriceWasRead(nameof(model.TotalPrice)))
             ModelState.AddModelError(nameof(model.TotalPrice), "Toplam fiyat sıfırdan büyük olmalıdır veya teklif seçeneğini işaretlemelisin.");
         if (model.BonusMonths > 0 && (model.DurationMonths is not > 0 || !model.LessonsRenewMonthly))
             ModelState.AddModelError(nameof(model.BonusMonths), "Hediye ay için paket süresini ve aylık yenilenen ders haklarını belirtmelisin.");
         if (model.DurationMonths.HasValue && model.BonusMonths > model.DurationMonths.Value)
             ModelState.AddModelError(nameof(model.BonusMonths), "Hediye ay, toplam paket süresinden fazla olamaz.");
     }
+
+    // A price that could not be read already has its own message; don't add "must be above zero" to it.
+    private bool PriceWasRead(string field) => ModelState[field] is not { Errors.Count: > 0 };
 
     private async Task SetPackageNameAsync(ServicePackageVariantFormViewModel model) => model.PackageName =
         await dbContext.ServicePackages.Where(x => x.Id == model.ServicePackageId).Select(x => x.Name).FirstOrDefaultAsync() ?? string.Empty;

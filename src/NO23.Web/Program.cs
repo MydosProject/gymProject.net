@@ -147,6 +147,7 @@ builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<NO23.Web.Infrastructure.ConcurrentUpdateFilter>();
     options.ModelMetadataDetailsProviders.Add(new TurkishValidationMetadataProvider());
+    options.ModelBinderProviders.Insert(0, new DecimalInputModelBinderProvider());
 
     var messages = options.ModelBindingMessageProvider;
     messages.SetAttemptedValueIsInvalidAccessor((value, field) =>

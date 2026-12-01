@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using NO23.Web.Infrastructure.Validation;
 
 namespace NO23.Web.ViewModels.Admin;
 
@@ -22,6 +24,7 @@ public class DiscountCampaignFormViewModel : IValidatableObject
     public int DiscountPercent { get; set; } = 10;
 
     [Range(typeof(decimal), "0", "10000000")]
+    [ModelBinder(BinderType = typeof(MoneyAmountModelBinder))]
     [Display(Name = "Minimum sepet tutarı")]
     public decimal MinimumSubtotal { get; set; }
 
