@@ -14,6 +14,7 @@ public class AppointmentsController(ApplicationDbContext dbContext) : Controller
     [HttpGet("")]
     public IActionResult Index() => View(new AppointmentRequestViewModel());
 
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
     [HttpPost(""), ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(AppointmentRequestViewModel input)
     {
@@ -25,6 +26,10 @@ public class AppointmentsController(ApplicationDbContext dbContext) : Controller
             ModelState.AddModelError(nameof(input.PreferredDate), "Gelecekte bir tarih ve saat seçmelisin.");
         if (!input.PreferredDate.HasValue || !input.PreferredTime.HasValue)
             ModelState.AddModelError(string.Empty, "Tarih ve saat seçmelisin.");
+        if (input.PreferredTime is { } time &&
+            (time < AppointmentRequestViewModel.EarliestTime || time > AppointmentRequestViewModel.LatestTime))
+            ModelState.AddModelError(nameof(input.PreferredTime),
+                $"Görüşme saati {AppointmentRequestViewModel.EarliestTime:HH\\:mm}–{AppointmentRequestViewModel.LatestTime:HH\\:mm} arasında olmalı.");
         if (!ModelState.IsValid) return View(input);
 
         var phone = input.PhoneNumber.Trim();

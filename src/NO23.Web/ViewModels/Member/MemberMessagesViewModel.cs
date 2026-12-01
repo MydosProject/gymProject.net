@@ -7,4 +7,7 @@ public class MemberMessagesViewModel
 
     public MemberConversationDetailViewModel?
         ActiveConversation { get; init; }
+
+    // The member's own trainer has no panel account yet, so there is no conversation with them.
+    public string? TrainerWithoutPanelName { get; init; }
 }

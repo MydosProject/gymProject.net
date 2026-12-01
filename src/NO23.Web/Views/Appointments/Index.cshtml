@@ -17,7 +17,7 @@
                 </select></label>
                 <div class="plan-application-form-grid">
                     <label class="plan-application-field"><span>Tercih edilen tarih</span><input asp-for="PreferredDate" type="date" min="@DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd")" /></label>
-                    <label class="plan-application-field"><span>Tercih edilen saat</span><input asp-for="PreferredTime" type="time" /></label>
+                    <label class="plan-application-field"><span>Tercih edilen saat</span><input asp-for="PreferredTime" type="time" min="07:00" max="22:00" /></label>
                 </div>
                 <label class="plan-application-field"><span>Notun <em>İsteğe bağlı</em></span><textarea asp-for="Notes" rows="3"></textarea></label>
                 <button type="submit" class="plan-application-submit">Randevu Talebi Gönder <span aria-hidden="true">→</span></button>

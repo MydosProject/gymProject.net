@@ -18,6 +18,13 @@ public static class DeliveryArea
         Turkish.Equals(city?.Trim() ?? string.Empty, KitchenCity) &&
         KitchenDistricts.Contains(district?.Trim() ?? string.Empty, Turkish);
 
+    // Cash is paid at the club before a one-time order is prepared, so it only goes with club pickup.
+    // (Kitchen packages are paid once at the club before the plan starts, so they may still use cash.)
+    public static string? CheckPayment(PaymentMethod payment, OrderDeliveryMethod method) =>
+        payment == PaymentMethod.Cash && method != OrderDeliveryMethod.ClubPickup
+            ? "Nakit ödeme yalnızca salondan teslim alınan siparişlerde geçerli. Adrese teslim için kredi kartı veya havale / EFT seç."
+            : null;
+
     // Null when the delivery is allowed for an order containing these kinds of items.
     public static string? Check(OrderDeliveryMethod method, string? city, string? district, bool hasKitchen, bool hasOtherProducts)
     {

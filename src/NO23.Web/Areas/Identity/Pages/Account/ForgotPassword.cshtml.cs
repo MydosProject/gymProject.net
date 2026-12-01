@@ -10,6 +10,7 @@ using NO23.Web.Domain.Entities;
 
 namespace NO23.Web.Areas.Identity.Pages.Account;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
 public class ForgotPasswordModel(
     UserManager<ApplicationUser> userManager,
     IEmailSender emailSender,

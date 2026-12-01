@@ -59,6 +59,12 @@ public class SettingsController(
             return View("Index", await BuildViewModelAsync(user, input));
         }
 
+        if (user.MustChangePassword)
+        {
+            user.MustChangePassword = false;
+            await userManager.UpdateAsync(user);
+        }
+
         await signInManager.RefreshSignInAsync(user);
 
         TempData["SuccessMessage"] = "Şifren başarıyla güncellendi.";

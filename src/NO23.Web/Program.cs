@@ -1,3 +1,5 @@
+using NO23.Web.Infrastructure.Identity;
+using NO23.Web.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -121,8 +123,11 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.User.RequireUniqueEmail = false;
+        // New passwords only; existing passwords keep working until they are changed.
+        options.Password.RequiredLength = 8;
     })
     .AddRoles<IdentityRole>()
+    .AddClaimsPrincipalFactory<NO23.Web.Infrastructure.Identity.TemporaryPasswordClaimsFactory>()
     .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddUserValidator<OptionalEmailUserValidator>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
@@ -192,6 +197,7 @@ builder.Services.AddScoped<UserNotificationService>();
 builder.Services.AddScoped<UserNotificationRealtimeService>();
 builder.Services.AddScoped<AdminStockNotificationService>();
 builder.Services.AddScoped<ShopStockNotificationService>();
+builder.Services.AddPublicFormRateLimit();
 
 var app = builder.Build();
 
@@ -223,9 +229,11 @@ else
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseSession();
 
 app.UseAuthentication();
+app.UseTemporaryPasswordGate();
 app.UseAuthorization();
 
 app.Use(async (context, next) =>

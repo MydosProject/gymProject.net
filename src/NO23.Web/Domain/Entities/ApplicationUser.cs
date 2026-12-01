@@ -12,6 +12,9 @@ public class ApplicationUser : IdentityUser
 
     public DateTime? LastLoginAtUtc { get; set; }
 
+    // Set when an admin gives a temporary password; the user must pick their own at next login.
+    public bool MustChangePassword { get; set; }
+
     public MemberProfile? MemberProfile { get; set; }
 
     public Trainer? TrainerProfile { get; set; }

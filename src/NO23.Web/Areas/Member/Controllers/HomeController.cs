@@ -79,6 +79,7 @@ public class HomeController(
             {
                 SessionId = session.Id,
                 ClassName = session.GroupClass.Name,
+                Category = session.GroupClass.CreditCategory,
                 TrainerName = session.GroupClass.Trainer.FirstName + " " + session.GroupClass.Trainer.LastName,
                 StartsAtUtc = session.StartsAtUtc,
                 DurationMinutes = session.GroupClass.DurationMinutes,

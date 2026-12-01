@@ -28,7 +28,7 @@ public class ChangePasswordInputViewModel
     [StringLength(
         100,
         ErrorMessage = "Yeni şifre en az {2}, en fazla {1} karakter olmalıdır.",
-        MinimumLength = 6)]
+        MinimumLength = 8)]
     [DataType(DataType.Password)]
     [Display(Name = "Yeni şifre")]
     public string NewPassword { get; set; } = string.Empty;

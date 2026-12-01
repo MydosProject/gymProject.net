@@ -9,6 +9,11 @@ public class ShopProductVariantConfiguration :
 {
     public void Configure(EntityTypeBuilder<ShopProductVariant> builder)
     {
+        // Same protection as ShopProduct: concurrent orders cannot oversell a size.
+        builder.Property(variant => variant.StockQuantity).IsConcurrencyToken();
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ShopProductVariants_StockQuantity_NotNegative", "\"StockQuantity\" >= 0"));
+
         builder.Property(variant => variant.Size)
             .HasMaxLength(50)
             .IsRequired();

@@ -50,6 +50,7 @@ public class ShopController(
         return model is null ? NotFound() : View(model);
     }
 
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> PlaceOrder(

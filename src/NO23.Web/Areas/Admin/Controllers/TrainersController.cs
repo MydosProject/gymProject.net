@@ -325,7 +325,9 @@ public class TrainersController(
 
         await userManager.ResetAccessFailedCountAsync(trainer.ApplicationUser);
         await userManager.SetLockoutEndDateAsync(trainer.ApplicationUser, null);
-        TempData["StatusMessage"] = $"{model.MemberName} için yeni şifre kaydedildi. Antrenör bu şifreyle e-posta adresiyle giriş yapabilir.";
+        trainer.ApplicationUser.MustChangePassword = true;
+        await userManager.UpdateAsync(trainer.ApplicationUser);
+        TempData["StatusMessage"] = $"{model.MemberName} için geçici şifre kaydedildi. Antrenör e-posta adresiyle giriş yapıp kendi şifresini belirleyecek.";
         return RedirectToAction(nameof(Index));
     }
 

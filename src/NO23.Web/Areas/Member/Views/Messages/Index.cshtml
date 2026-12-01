@@ -51,6 +51,14 @@
         </div>
     }
 
+    @if (Model.TrainerWithoutPanelName is { } trainerName)
+    {
+        <div class="member-message-error" role="status">
+            Eğitmenin @trainerName henüz NO23 eğitmen panelini kullanmıyor, bu yüzden buradan mesaj gönderemezsin.
+            Ders ve programınla ilgili soruların için kulüple iletişime geçebilirsin.
+        </div>
+    }
+
 
     @if (Model.Conversations.Count == 0)
     {

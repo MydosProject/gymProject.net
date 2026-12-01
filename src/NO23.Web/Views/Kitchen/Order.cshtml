@@ -83,7 +83,7 @@
                 <partial name="_PaymentMethodSelector" model="@(new NO23.Web.ViewModels.PaymentMethodSelectorViewModel
                 {
                     InputName = "input.PaymentMethod", SelectedMethod = Model.Input.PaymentMethod,
-                    IsCardPaymentAvailable = Model.IsPaymentAvailable
+                    IsCardPaymentAvailable = Model.IsPaymentAvailable, CashOnlyWithPickup = true
                 })" />
 
                 <div asp-validation-summary="ModelOnly" class="public-order-validation"></div>

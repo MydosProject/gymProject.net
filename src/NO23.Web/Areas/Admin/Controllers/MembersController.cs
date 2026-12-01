@@ -54,7 +54,9 @@ public class MembersController(
         }
         await userManager.ResetAccessFailedCountAsync(member.ApplicationUser);
         await userManager.SetLockoutEndDateAsync(member.ApplicationUser, null);
-        TempData["SuccessMessage"] = "Üyenin geçici parolası yenilendi. Gerektiğinde yeniden yenileyebilirsiniz.";
+        member.ApplicationUser.MustChangePassword = true;
+        await userManager.UpdateAsync(member.ApplicationUser);
+        TempData["SuccessMessage"] = "Üyenin geçici parolası yenilendi. Üye ilk girişinde kendi parolasını belirleyecek.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -99,9 +101,8 @@ public class MembersController(
                 profile.NationalIdentityNumber == model.NationalIdentityNumber))
             ModelState.AddModelError(nameof(model.NationalIdentityNumber), "Bu TC Kimlik No ile daha önce bir üyelik oluşturulmuş.");
 
-        var memberUserName = MemberLoginName.BuildUserName(model.FirstName, model.LastName);
-        if (await userManager.FindByNameAsync(memberUserName) is not null)
-            ModelState.AddModelError(string.Empty, "Bu ad soyad ile daha önce bir üyelik oluşturulmuş.");
+        // Same full name is allowed (the TC number tells people apart); later ones get a numbered user name.
+        var memberUserName = await MemberLoginName.NextFreeUserNameAsync(userManager, model.FirstName, model.LastName);
 
         if (!ModelState.IsValid)
         {
@@ -116,7 +117,9 @@ public class MembersController(
             EmailConfirmed = model.Email is not null,
             FirstName = model.FirstName,
             LastName = model.LastName,
-            PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim()
+            PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim(),
+            // The admin typed this password; the member picks their own at first login.
+            MustChangePassword = true
         };
 
         await using var transaction = dbContext.Database.IsRelational()
@@ -347,10 +350,9 @@ public class MembersController(
                 profile.NationalIdentityNumber == model.NationalIdentityNumber && profile.Id != id))
             ModelState.AddModelError(nameof(model.NationalIdentityNumber), "Bu TC Kimlik No başka bir üyede kayıtlı.");
 
-        var memberUserName = MemberLoginName.BuildUserName(model.FirstName, model.LastName);
-        var userNameOwner = await userManager.FindByNameAsync(memberUserName);
-        if (userNameOwner is not null && userNameOwner.Id != member.ApplicationUserId)
-            ModelState.AddModelError(string.Empty, "Bu ad soyad ile daha önce bir üyelik oluşturulmuş.");
+        var memberUserName = MemberLoginName.IsUserNameFor(member.ApplicationUser.UserName, $"{model.FirstName} {model.LastName}")
+            ? member.ApplicationUser.UserName!
+            : await MemberLoginName.NextFreeUserNameAsync(userManager, model.FirstName, model.LastName, member.ApplicationUserId);
 
         if (!ModelState.IsValid)
         {
@@ -408,7 +410,7 @@ public class MembersController(
                 : (DateOnly?)null;
             if (model.MembershipEndsOn != existingEndDay)
                 member.MembershipEndsAtUtc = model.MembershipEndsOn.HasValue
-                    ? ClubTime.ToUtc(model.MembershipEndsOn.Value.ToDateTime(TimeOnly.MaxValue))
+                    ? ClubTime.ToUtc(model.MembershipEndsOn.Value.ToDateTime(MemberPackageEntitlement.LastMoment))
                     : null;
         }
         member.FamilyCode = family.Code;

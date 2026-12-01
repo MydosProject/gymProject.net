@@ -18,10 +18,16 @@ public static class MemberPackageEntitlement
         profile.MembershipPackage.Code != MembershipPackageCode.KitchenOnly &&
         (!profile.MembershipEndsAtUtc.HasValue || profile.MembershipEndsAtUtc.Value > atUtc);
 
+    // The package runs to the end of its last day (club time), so the end date members see is a whole day.
     public static DateTime CalculateEndDate(ServicePackageVariant variant, DateTime startsAtUtc) =>
-        variant.DurationDays is > 0
+        EndOfClubDay(variant.DurationDays is > 0
             ? startsAtUtc.AddDays(variant.DurationDays.Value)
-            : startsAtUtc.AddMonths(variant.DurationMonths ?? 1);
+            : startsAtUtc.AddMonths(variant.DurationMonths ?? 1));
+
+    public static readonly TimeOnly LastMoment = new(23, 59, 59);
+
+    public static DateTime EndOfClubDay(DateTime utc) =>
+        ClubTime.ToUtc(DateOnly.FromDateTime(ClubTime.ToLocal(utc)).ToDateTime(LastMoment));
 
     public static string DurationLabel(ServicePackageVariant variant) =>
         variant.DurationDays is > 0 ? $"{variant.DurationDays} gün" : $"{variant.DurationMonths ?? 1} ay";

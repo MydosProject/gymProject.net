@@ -42,7 +42,32 @@ public class LoginModel(
             return Page();
         }
 
-        var signedInUser = await FindUserAsync(Input.Identifier);
+        var candidates = await FindCandidatesAsync(Input.Identifier);
+        var signedInUser = candidates.Count == 1 ? candidates[0] : null;
+        if (candidates.Count > 1)
+        {
+            // Same name (or a shared family phone): sign in the account whose password matches.
+            var matching = new List<ApplicationUser>();
+            foreach (var candidate in candidates)
+                if (await signInManager.UserManager.CheckPasswordAsync(candidate, Input.Password))
+                    matching.Add(candidate);
+
+            if (matching.Count > 1)
+            {
+                ModelState.AddModelError(string.Empty,
+                    "Bu bilgilerle birden fazla hesap eşleşti. Lütfen e-posta adresinle giriş yap ya da kulüple iletişime geç.");
+                return Page();
+            }
+
+            if (matching.Count == 0)
+            {
+                foreach (var candidate in candidates)
+                    await signInManager.UserManager.AccessFailedAsync(candidate);
+            }
+
+            signedInUser = matching.SingleOrDefault();
+        }
+
         var result = signedInUser is null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signInManager.PasswordSignInAsync(
@@ -111,27 +136,50 @@ public class LoginModel(
 
         ModelState.AddModelError(
             string.Empty,
-            "Ad soyad/e-posta veya parola hatalı.");
+            "Ad soyad, telefon, e-posta veya parola hatalı.");
 
         return Page();
     }
 
-    private async Task<ApplicationUser?> FindUserAsync(string identifier)
+    private async Task<List<ApplicationUser>> FindCandidatesAsync(string identifier)
     {
         var cleanedIdentifier = MemberLoginName.CleanPart(identifier);
 
         if (cleanedIdentifier.Contains('@'))
         {
-            return await signInManager.UserManager.FindByEmailAsync(
-                cleanedIdentifier);
+            var normalizedEmail = signInManager.UserManager.NormalizeEmail(cleanedIdentifier);
+            return await signInManager.UserManager.Users
+                .Where(user => user.NormalizedEmail == normalizedEmail)
+                .Take(5)
+                .ToListAsync();
         }
 
-        var currentMember = await signInManager.UserManager.FindByNameAsync(
-            MemberLoginName.BuildUserName(cleanedIdentifier));
-
-        if (currentMember is not null)
+        // A phone number: members only, since family members may share one.
+        if (MemberLoginName.PhoneKey(cleanedIdentifier) is { } phoneKey &&
+            cleanedIdentifier.All(character => char.IsDigit(character) || character is ' ' or '+' or '-' or '(' or ')'))
         {
-            return currentMember;
+            var withPhones = await dbContext.MemberProfiles
+                .AsNoTracking()
+                .Where(profile => profile.ApplicationUser.PhoneNumber != null)
+                .Select(profile => new { profile.ApplicationUserId, profile.ApplicationUser.PhoneNumber })
+                .ToListAsync();
+            var ids = withPhones
+                .Where(member => MemberLoginName.PhoneKey(member.PhoneNumber) == phoneKey)
+                .Select(member => member.ApplicationUserId)
+                .ToList();
+            return await signInManager.UserManager.Users.Where(user => ids.Contains(user.Id)).ToListAsync();
+        }
+
+        // A full name: every numbered account for that name, plus older accounts matched by name.
+        var baseUserName = signInManager.UserManager.NormalizeName(MemberLoginName.BuildUserName(cleanedIdentifier));
+        var byUserName = await signInManager.UserManager.Users
+            .Where(user => user.NormalizedUserName != null &&
+                (user.NormalizedUserName == baseUserName || user.NormalizedUserName.StartsWith(baseUserName + "-")))
+            .ToListAsync();
+        byUserName = byUserName.Where(user => MemberLoginName.IsUserNameFor(user.UserName, cleanedIdentifier)).ToList();
+        if (byUserName.Count > 0)
+        {
+            return byUserName;
         }
 
         var legacyMembers = await dbContext.MemberProfiles
@@ -150,20 +198,16 @@ public class LoginModel(
                 member.FirstName,
                 member.LastName))
             .Select(member => member.ApplicationUserId)
-            .Take(2)
             .ToList();
 
-        return matchingMemberIds.Count == 1
-            ? await signInManager.UserManager.FindByIdAsync(
-                matchingMemberIds[0])
-            : null;
+        return await signInManager.UserManager.Users.Where(user => matchingMemberIds.Contains(user.Id)).ToListAsync();
     }
 
     public class InputModel
     {
-        [Required(ErrorMessage = "Ad soyad alanı zorunludur.")]
+        [Required(ErrorMessage = "Ad soyad, telefon veya e-posta alanı zorunludur.")]
         [StringLength(161)]
-        [Display(Name = "Ad Soyad")]
+        [Display(Name = "Ad soyad, telefon veya e-posta")]
         public string Identifier { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Parola alanı zorunludur.")]

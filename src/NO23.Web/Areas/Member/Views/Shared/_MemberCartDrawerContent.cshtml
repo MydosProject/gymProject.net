@@ -109,7 +109,7 @@ else
             <partial name="_PaymentMethodSelector" model="@(new NO23.Web.ViewModels.PaymentMethodSelectorViewModel
             {
                 InputName = "CheckoutInput.PaymentMethod", SelectedMethod = Model.CheckoutInput.PaymentMethod,
-                IsCardPaymentAvailable = Model.IsPaymentAvailable
+                IsCardPaymentAvailable = Model.IsPaymentAvailable, CashOnlyWithPickup = true
             })" />
 
             <fieldset class="shop-delivery-method"

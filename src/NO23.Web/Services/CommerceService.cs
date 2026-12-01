@@ -255,7 +255,8 @@ public class CommerceService
         // Where the order may go depends on what is in the cart (see DeliveryArea).
         var deliveryResult = NormalizeDeliveryDetails(deliveryDetails,
             hasKitchen: cart.Items.Any(item => item.ItemType == CartItemType.KitchenMenuItem),
-            hasOtherProducts: cart.Items.Any(item => item.ItemType != CartItemType.KitchenMenuItem));
+            hasOtherProducts: cart.Items.Any(item => item.ItemType != CartItemType.KitchenMenuItem),
+            oneTimePayment: paymentMethod);
 
         if (!deliveryResult.Succeeded)
         {
@@ -355,7 +356,11 @@ public class CommerceService
             dbContext.CartItems.RemoveRange(cart.Items);
             cart.UpdatedAtUtc = DateTime.UtcNow;
         }
-        await dbContext.SaveChangesAsync();
+
+        if (await SaveStockChangesAsync() is { } stockError)
+        {
+            return stockError;
+        }
 
         return CommerceResult.Ok(order.Id);
     }
@@ -520,7 +525,7 @@ public class CommerceService
 
         var deliveryDetails = BuildDeliveryDetails(input);
         deliveryDetails.DeliveryTimeSlot = null;
-        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: false, hasOtherProducts: true);
+        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: false, hasOtherProducts: true, input.PaymentMethod);
 
         if (!deliveryResult.Succeeded)
         {
@@ -559,7 +564,10 @@ public class CommerceService
         }
 
         dbContext.Orders.Add(order);
-        await dbContext.SaveChangesAsync();
+        if (await SaveStockChangesAsync() is { } stockError)
+        {
+            return stockError;
+        }
 
         return CommerceResult.Ok(order.Id);
     }
@@ -600,7 +608,7 @@ public class CommerceService
         }
 
         var deliveryDetails = BuildDeliveryDetails(input);
-        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: true, hasOtherProducts: false);
+        var deliveryResult = NormalizeDeliveryDetails(deliveryDetails, hasKitchen: true, hasOtherProducts: false, input.PaymentMethod);
 
         if (!deliveryResult.Succeeded)
         {
@@ -842,8 +850,15 @@ public class CommerceService
     private CommerceResult NormalizeDeliveryDetails(
         DeliveryDetails deliveryDetails,
         bool hasKitchen,
-        bool hasOtherProducts)
+        bool hasOtherProducts,
+        PaymentMethod? oneTimePayment = null)
     {
+        if (oneTimePayment is { } payment &&
+            DeliveryArea.CheckPayment(payment, deliveryDetails.DeliveryMethod) is { } paymentError)
+        {
+            return CommerceResult.Fail(paymentError);
+        }
+
         if (deliveryDetails.DeliveryMethod ==
             OrderDeliveryMethod.ClubPickup)
         {
@@ -883,6 +898,23 @@ public class CommerceService
                 deliveryDetails.District, hasKitchen, hasOtherProducts) is { } areaError
             ? CommerceResult.Fail(areaError)
             : CommerceResult.Ok();
+    }
+
+    // Saves an order that took stock. If another order changed the same stock first (or it would go
+    // below zero), nothing is saved and the customer is asked to try again.
+    private async Task<CommerceResult?> SaveStockChangesAsync()
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync();
+            return null;
+        }
+        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException ||
+            exception.GetBaseException() is Npgsql.PostgresException { SqlState: "23514" })
+        {
+            dbContext.ChangeTracker.Clear();
+            return CommerceResult.Fail("Ürünün stoğu bu sırada değişti. Sepetini kontrol edip tekrar dene.");
+        }
     }
 
     private static string GenerateOrderNumber()

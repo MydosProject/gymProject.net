@@ -1,7 +1,8 @@
 @using NO23.Web.Domain.Enums
 @model NO23.Web.ViewModels.PaymentMethodSelectorViewModel
 
-<fieldset class="payment-method-selector" data-payment-method-root>
+<fieldset class="payment-method-selector" data-payment-method-root
+          data-cash-pickup-only="@(Model.CashOnlyWithPickup ? "true" : null)">
     <legend>Ödeme yöntemi</legend>
     <div class="payment-method-options">
         <label>
@@ -13,7 +14,7 @@
         <label>
             <input type="radio" name="@Model.InputName" value="@PaymentMethod.Cash"
                    checked="@(Model.SelectedMethod == PaymentMethod.Cash)" />
-            <span>Nakit<small>Kulüpte ödeme</small></span>
+            <span>Nakit<small>@(Model.CashOnlyWithPickup ? "Kulüpte ödeme · yalnızca salondan teslimde" : "Kulüpte ödeme")</small></span>
         </label>
         <label>
             <input type="radio" name="@Model.InputName" value="@PaymentMethod.BankTransfer"

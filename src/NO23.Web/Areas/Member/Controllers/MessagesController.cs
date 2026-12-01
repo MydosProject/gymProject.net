@@ -51,6 +51,13 @@ public class MessagesController(
             return Forbid();
         }
 
+        var trainerWithoutPanelName = await dbContext.MemberProfiles
+            .AsNoTracking()
+            .Where(profile => profile.Id == memberProfileId.Value &&
+                profile.AssignedTrainer != null && profile.AssignedTrainer.ApplicationUserId == null)
+            .Select(profile => profile.AssignedTrainer!.FirstName + " " + profile.AssignedTrainer.LastName)
+            .FirstOrDefaultAsync();
+
         var conversations =
             await dbContext.TrainerConversations
                 .AsNoTracking()
@@ -93,7 +100,8 @@ public class MessagesController(
             return View(
                 new MemberMessagesViewModel
                 {
-                    Conversations = conversations
+                    Conversations = conversations,
+                    TrainerWithoutPanelName = trainerWithoutPanelName
                 });
         }
 
@@ -224,7 +232,10 @@ public class MessagesController(
                     conversations,
 
                 ActiveConversation =
-                    activeConversation
+                    activeConversation,
+
+                TrainerWithoutPanelName =
+                    trainerWithoutPanelName
             });
     }
 

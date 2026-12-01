@@ -252,7 +252,7 @@ public class PersonalTrainingRequestServiceTests
             PersonalTrainingRequestStatus.Scheduled;
 
         request.ScheduledAtUtc =
-            DateTime.UtcNow.AddDays(1);
+            DateTime.UtcNow.AddDays(2); // outside the 24-hour member cancellation window
 
         await dbContext.SaveChangesAsync();
 

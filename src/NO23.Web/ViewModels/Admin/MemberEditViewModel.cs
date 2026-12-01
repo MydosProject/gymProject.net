@@ -25,13 +25,13 @@ public class MemberEditViewModel
     [EmailAddress, StringLength(256), Display(Name = "E-posta (opsiyonel)")]
     public string? Email { get; set; }
 
-    [Phone, StringLength(40), Display(Name = "Telefon")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone, StringLength(40), Display(Name = "Telefon")]
     public string? PhoneNumber { get; set; }
 
     [StringLength(120), Display(Name = "Veli adı soyadı")]
     public string? GuardianName { get; set; }
 
-    [Phone, StringLength(40), Display(Name = "Veli telefonu")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone, StringLength(40), Display(Name = "Veli telefonu")]
     public string? GuardianPhone { get; set; }
 
     [Display(Name = "Paket ve süre")]
@@ -70,13 +70,13 @@ public class MemberCreateViewModel
     public DateOnly? BirthDate { get; set; }
     [EmailAddress, StringLength(256), Display(Name = "E-posta (opsiyonel)")]
     public string? Email { get; set; }
-    [Phone, StringLength(40), Display(Name = "Telefon")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone, StringLength(40), Display(Name = "Telefon")]
     public string? PhoneNumber { get; set; }
     [StringLength(120), Display(Name = "Veli adı soyadı")]
     public string? GuardianName { get; set; }
-    [Phone, StringLength(40), Display(Name = "Veli telefonu")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone, StringLength(40), Display(Name = "Veli telefonu")]
     public string? GuardianPhone { get; set; }
-    [Required, StringLength(100, MinimumLength = 6), DataType(DataType.Password), Display(Name = "Geçici parola")]
+    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password), Display(Name = "Geçici parola")]
     public string Password { get; set; } = string.Empty;
     [Required, Range(1, int.MaxValue), Display(Name = "Paket ve süre")]
     public int? ServicePackageVariantId { get; set; }

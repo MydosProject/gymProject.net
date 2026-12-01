@@ -44,6 +44,14 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
         }
         if (profile.MembershipActivationPending) return PersonalTrainingRequestResult.Fail("Paket ödemesi bekleniyor.");
 
+        // The lesson must fit in the package, otherwise the trainer could never plan it.
+        if (profile.MembershipEndsAtUtc is { } endsAtUtc &&
+            model.PreferredDate > DateOnly.FromDateTime(ClubTime.ToLocal(endsAtUtc)))
+        {
+            return PersonalTrainingRequestResult.Fail(
+                $"Paketin {ClubTime.ToLocal(endsAtUtc):dd.MM.yyyy} tarihinde bitiyor; bu tarihe kadar bir gün seçmelisin.");
+        }
+
         if (!MemberPackageEntitlement.IncludesPersonalTraining(profile))
         {
             return PersonalTrainingRequestResult.Fail(
@@ -114,6 +122,9 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
     // Length of the calendar lesson a scheduled request becomes; the calendar can change it later.
     public const int LessonMinutes = 50;
 
+    // Members cancel a planned one-to-one lesson themselves up to this long before it starts.
+    public static readonly TimeSpan MemberCancellationWindow = TimeSpan.FromHours(24);
+
     public async Task<PersonalTrainingRequestResult> CancelByMemberAsync(
         string userId,
         int requestId)
@@ -144,6 +155,15 @@ public class PersonalTrainingRequestService(ApplicationDbContext dbContext, IClu
             {
                 return PersonalTrainingRequestResult.Fail(
                     "Başlamış veya zamanı geçmiş birebir randevu iptal edilemez.");
+            }
+
+            // The trainer keeps that hour for the member, so a late cancellation goes through the trainer
+            // or the club (they can still cancel it from the calendar).
+            if (request.ScheduledAtUtc - nowUtc < MemberCancellationWindow)
+            {
+                return PersonalTrainingRequestResult.Fail(
+                    $"Birebir dersi en geç {MemberCancellationWindow.TotalHours:0} saat önce iptal edebilirsin. " +
+                    "Daha yakın bir iptal için eğitmeninle veya kulüple iletişime geç.");
             }
 
             // The planned lesson leaves the calendar too; its credit was not used yet.

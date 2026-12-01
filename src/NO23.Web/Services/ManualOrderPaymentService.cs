@@ -210,9 +210,15 @@ public sealed class ManualOrderPaymentService(ApplicationDbContext dbContext, IL
     {
         var status = order.PaymentInstallments.Count > 0 && order.PaymentInstallments.All(item => item.PaidOn.HasValue)
             ? PaymentStatus.Paid : PaymentStatus.Pending;
-        if (order.PaymentStatus == status) return false;
+        var changed = order.PaymentStatus != status;
         order.PaymentStatus = status;
-        return true;
+        // Fully collected: confirm the order, as a completed card payment does.
+        if (status == PaymentStatus.Paid && order.Status == OrderStatus.Pending)
+        {
+            order.Status = OrderStatus.Confirmed;
+            changed = true;
+        }
+        return changed;
     }
 
     private async Task<string?> ActivatePaidServicesAsync(Order order)

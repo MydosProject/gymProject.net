@@ -217,6 +217,7 @@ public class KitchenController(
         return LocalRedirect($"{Url.Action(nameof(Index))}#plans");
     }
 
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> StartSubscription(
@@ -353,6 +354,7 @@ public class KitchenController(
         return model is null ? NotFound() : View(model);
     }
 
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> PlaceOrder(

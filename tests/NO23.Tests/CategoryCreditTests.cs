@@ -349,7 +349,7 @@ public class CategoryCreditTests
         Assert.Equal(12, Account(member, LessonCategory.Reformer).Remaining);
         Assert.Equal(6, Account(member, LessonCategory.Kids).Remaining);
         Assert.Equal(90, member.RemainingClassCredits);
-        Assert.Equal(member.MembershipStartsAtUtc!.Value.AddMonths(6), member.MembershipEndsAtUtc);
+        Assert.Equal(MemberPackageEntitlement.EndOfClubDay(member.MembershipStartsAtUtc!.Value.AddMonths(6)), member.MembershipEndsAtUtc);
         Assert.Equal(5, await db.MemberLessonAccounts.CountAsync());
     }
 

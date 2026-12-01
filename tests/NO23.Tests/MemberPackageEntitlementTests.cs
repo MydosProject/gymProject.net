@@ -22,7 +22,7 @@ public class MemberPackageEntitlementTests
         var starts = new DateTime(2026, 10, 14, 9, 0, 0, DateTimeKind.Utc);
 
         Assert.Equal(months == 6 ? 1 : 2, variant.BonusMonths);
-        Assert.Equal(starts.AddMonths(months), MemberPackageEntitlement.CalculateEndDate(variant, starts));
+        Assert.Equal(MemberPackageEntitlement.EndOfClubDay(starts.AddMonths(months)), MemberPackageEntitlement.CalculateEndDate(variant, starts));
         Assert.Equal($"{months} ay", MemberPackageEntitlement.DurationLabel(variant));
         Assert.Equal(credits, MemberPackageEntitlement.CalculateInitialCredits(variant));
         Assert.Contains($"Hediye ay dahil toplam kullanım süresi {months} ay.",
@@ -49,9 +49,10 @@ public class MemberPackageEntitlementTests
         var daily = new ServicePackageVariant { DurationDays = 30 };
         var flexible = new ServicePackageVariant();
 
-        Assert.Equal(starts.AddDays(30), MemberPackageEntitlement.CalculateEndDate(daily, starts));
+        // Packages run to the end of their last day (23:59:59 Istanbul = 20:59:59 UTC).
+        Assert.Equal(new DateTime(2026, 3, 2, 20, 59, 59, DateTimeKind.Utc), MemberPackageEntitlement.CalculateEndDate(daily, starts));
         Assert.Equal("30 gün", MemberPackageEntitlement.DurationLabel(daily));
-        Assert.Equal(new DateTime(2026, 2, 28, 9, 0, 0, DateTimeKind.Utc), MemberPackageEntitlement.CalculateEndDate(flexible, starts));
+        Assert.Equal(new DateTime(2026, 2, 28, 20, 59, 59, DateTimeKind.Utc), MemberPackageEntitlement.CalculateEndDate(flexible, starts));
         Assert.Equal("1 ay", MemberPackageEntitlement.DurationLabel(flexible));
     }
 

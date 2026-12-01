@@ -14,6 +14,7 @@ using NO23.Web.Services;
 
 namespace NO23.Web.Areas.Identity.Pages.Account;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(NO23.Web.Infrastructure.PublicFormRateLimit.PolicyName)]
 public class RegisterModel(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
@@ -174,16 +175,12 @@ public class RegisterModel(
                 existingUser.FirstName,
                 existingUser.LastName);
 
-        if ((existingUser is not null && !recoverableOrphan) ||
-            await HasExistingMemberWithSameNameAsync(
-                Input.FirstName,
-                Input.LastName))
+        // A different person with the same full name gets the next numbered user name; the TC number
+        // check above stops the same person from signing up twice.
+        if (existingUser is not null && !recoverableOrphan)
         {
-            ModelState.AddModelError(
-                string.Empty,
-                "Bu ad soyad ile daha önce bir üyelik oluşturulmuş.");
-
-            return Page();
+            existingUser = null;
+            memberUserName = await MemberLoginName.NextFreeUserNameAsync(userManager, Input.FirstName, Input.LastName);
         }
 
         await using var transaction = dbContext.Database.IsRelational()
@@ -349,28 +346,6 @@ public class RegisterModel(
                  package.Category == ServicePackageCategory.GroupClasses || package.Category == ServicePackageCategory.KidsClub) && package.IsActive);
     }
 
-    private async Task<bool> HasExistingMemberWithSameNameAsync(
-        string firstName,
-        string lastName)
-    {
-        var existingMemberNames = await dbContext.MemberProfiles
-            .AsNoTracking()
-            .Select(profile => new
-            {
-                profile.ApplicationUser.FirstName,
-                profile.ApplicationUser.LastName
-            })
-            .ToListAsync();
-
-        var fullName = $"{firstName} {lastName}";
-
-        return existingMemberNames.Any(member =>
-            MemberLoginName.Matches(
-                fullName,
-                member.FirstName,
-                member.LastName));
-    }
-
     public class InputModel : IValidatableObject
     {
         [EnumDataType(typeof(RegistrationFlow))]
@@ -400,7 +375,7 @@ public class RegisterModel(
         [Display(Name = "Doğum tarihi")]
         public DateOnly? BirthDate { get; set; }
 
-        [Phone]
+        [TurkishPhone]
         [Display(Name = "Telefon")]
         public string? PhoneNumber { get; set; }
 
@@ -409,7 +384,7 @@ public class RegisterModel(
         [Display(Name = "Veli adı soyadı")]
         public string? GuardianName { get; set; }
 
-        [Phone]
+        [TurkishPhone]
         [StringLength(40)]
         [Display(Name = "Veli telefonu")]
         public string? GuardianPhone { get; set; }
@@ -430,7 +405,7 @@ public class RegisterModel(
             100,
             ErrorMessage =
                 "{0} en az {2}, en fazla {1} karakter olmalıdır.",
-            MinimumLength = 6)]
+            MinimumLength = 8)]
         [DataType(DataType.Password)]
         [Display(Name = "Parola")]
         public string Password { get; set; } = string.Empty;

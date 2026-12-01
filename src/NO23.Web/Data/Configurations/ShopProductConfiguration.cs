@@ -32,6 +32,11 @@ public class ShopProductConfiguration : IEntityTypeConfiguration<ShopProduct>
         builder.Property(product => product.MinimumStockQuantity)
             .HasDefaultValue(5);
 
+        // Two orders for the last items must not both succeed: the second save sees the stock changed.
+        builder.Property(product => product.StockQuantity).IsConcurrencyToken();
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ShopProducts_StockQuantity_NotNegative", "\"StockQuantity\" >= 0"));
+
         builder.Property(product => product.ImageUrl)
             .HasMaxLength(500);
 

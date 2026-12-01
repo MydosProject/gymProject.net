@@ -73,7 +73,7 @@
                 <partial name="_PaymentMethodSelector" model="@(new NO23.Web.ViewModels.PaymentMethodSelectorViewModel
                 {
                     InputName = "input.PaymentMethod", SelectedMethod = Model.Input.PaymentMethod,
-                    IsCardPaymentAvailable = Model.IsPaymentAvailable
+                    IsCardPaymentAvailable = Model.IsPaymentAvailable, CashOnlyWithPickup = true
                 })" />
 
                 @if (isOutOfStock)

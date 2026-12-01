@@ -43,6 +43,7 @@ public class KitchenCheckoutViewModel : IValidatableObject
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Telefon alanı zorunludur.")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone]
     [StringLength(40)]
     [Display(Name = "Telefon")]
     public string PhoneNumber { get; set; } = string.Empty;

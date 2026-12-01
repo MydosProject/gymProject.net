@@ -239,6 +239,7 @@
                     {
                         var isFull = session.ReservedCount >= session.Capacity;
                         var remainingCapacity = Math.Max(0, session.Capacity - session.ReservedCount);
+                        var noCredit = Model.Credits is { } credits && !credits.CanBook(session.Category);
                         var localStart = NO23.Web.Services.ClubTime.ToLocal(session.StartsAtUtc);
 
                         <article class="member-session-card
@@ -270,7 +271,7 @@
 
                             <div class="member-session-footer">
                                 <div>
-                                    <span>Kontenjan</span>
+                                    <span>Boş yer</span>
                                     <strong>@remainingCapacity / @session.Capacity</strong>
                                 </div>
 
@@ -300,8 +301,9 @@
                                         }
                                         <button type="submit"
                                                 class="member-reserve-button"
-                                                disabled="@isFull">
-                                            @(isFull ? "Kontenjan Dolu" : "Rezervasyon Yap")
+                                                disabled="@(isFull || noCredit)"
+                                                title="@(noCredit ? $"{session.Category.GetDisplayName()} kategorisinde planlanabilir hakkın yok." : null)">
+                                            @(isFull ? "Kontenjan Dolu" : noCredit ? "Bu derse hakkın yok" : "Rezervasyon Yap")
                                         </button>
                                     </form>
                                 }

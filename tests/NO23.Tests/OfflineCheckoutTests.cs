@@ -18,8 +18,8 @@ namespace NO23.Tests;
 
 public class OfflineCheckoutTests
 {
+    // Shop orders are shipped, so cash (paid at the club) is not offered for them.
     [Theory]
-    [InlineData(PaymentMethod.Cash)]
     [InlineData(PaymentMethod.BankTransfer)]
     public async Task GuestShop_ReservesStockAndAwaitsAdminPaymentConfirmation(PaymentMethod method)
     {
@@ -53,7 +53,6 @@ public class OfflineCheckoutTests
     }
 
     [Theory]
-    [InlineData(PaymentMethod.Cash)]
     [InlineData(PaymentMethod.BankTransfer)]
     [InlineData(PaymentMethod.CreditCard)]
     public async Task MemberCart_IsClearedAtCreationOnlyForOfflineOrders(PaymentMethod method)
@@ -114,7 +113,7 @@ public class OfflineCheckoutTests
         product.StockQuantity = 1;
         await db.SaveChangesAsync();
 
-        var result = await service.CreateOneTimeOrderFromCartAsync(member.ApplicationUserId, Delivery(), paymentMethod: PaymentMethod.Cash);
+        var result = await service.CreateOneTimeOrderFromCartAsync(member.ApplicationUserId, Delivery(), paymentMethod: PaymentMethod.BankTransfer);
 
         Assert.False(result.Succeeded);
         Assert.Equal(1, product.StockQuantity);
@@ -133,7 +132,7 @@ public class OfflineCheckoutTests
         var delivery = Delivery();
         delivery.DeliveryTimeSlot = "10:00-13:00";
 
-        var result = await service.CreateOneTimeOrderFromCartAsync(member.ApplicationUserId, delivery, paymentMethod: PaymentMethod.Cash);
+        var result = await service.CreateOneTimeOrderFromCartAsync(member.ApplicationUserId, delivery, paymentMethod: PaymentMethod.BankTransfer);
 
         Assert.True(result.Succeeded);
         Assert.Null((await db.Orders.SingleAsync()).DeliveryTimeSlot);
@@ -168,7 +167,6 @@ public class OfflineCheckoutTests
     }
 
     [Theory]
-    [InlineData(PaymentMethod.Cash)]
     [InlineData(PaymentMethod.BankTransfer)]
     public async Task PublicCheckout_AllowsOfflineMethodsWhenCardProviderDisabled(PaymentMethod method)
     {
@@ -238,9 +236,12 @@ public class OfflineCheckoutTests
         Assert.Null(installment.PaidOn);
     }
 
+    // Cash is paid at the club, so a cash order is a club pickup.
     private static GuestOrderInputViewModel GuestInput(PaymentMethod method) => new()
     {
-        PaymentMethod = method, FullName = "Test Üye", Email = "test@example.com", PhoneNumber = "05555555555",
+        PaymentMethod = method,
+        DeliveryMethod = method == PaymentMethod.Cash ? OrderDeliveryMethod.ClubPickup : OrderDeliveryMethod.AddressDelivery,
+        FullName = "Test Üye", Email = "test@example.com", PhoneNumber = "05555555555",
         AddressLine = "Test adresi", City = "Balıkesir", District = "Bandırma", DeliveryTimeSlot = "10:00-13:00"
     };
 

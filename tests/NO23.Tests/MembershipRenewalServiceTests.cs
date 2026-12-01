@@ -44,8 +44,8 @@ public class MembershipRenewalServiceTests
         Assert.Equal(48, credits.GroupTotal);
         Assert.Equal(72, credits.PackageTotal);
         Assert.Equal(order.Id, profile.LastMembershipOrderId);
-        Assert.InRange(firstEnd!.Value, DateTime.UtcNow.AddMonths(6).AddMinutes(-1),
-            DateTime.UtcNow.AddMonths(6).AddMinutes(1));
+        // Six months on, to the end of that club day.
+        Assert.Equal(MemberPackageEntitlement.EndOfClubDay(profile.MembershipStartsAtUtc!.Value.AddMonths(6)), firstEnd);
 
         Assert.True(await service.ActivatePaidOrderAsync(order.Id));
         Assert.Equal(firstEnd, profile.MembershipEndsAtUtc);

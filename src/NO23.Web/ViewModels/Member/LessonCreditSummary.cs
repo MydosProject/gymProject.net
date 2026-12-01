@@ -30,6 +30,12 @@ public sealed class LessonCreditSummary
     public int? EffectivePackageTotal => PackageTotal + ConvertedCredits;
     public bool HasTotalDifference => !IsActivationPending && PackageTotal.HasValue && !IsUnlimited && Remaining + Completed != EffectivePackageTotal;
     public bool NeedsReview => RequiresCategoryReview || UnreviewedCompleted > 0 || InvalidGroupReservations > 0 || HasTotalDifference || StoredBalance < 0;
+
+    // False when the member clearly has no plannable credit in this category, so the class card can say
+    // so instead of offering a booking the server will refuse. Unknown (legacy) balances stay bookable.
+    public bool CanBook(NO23.Web.Domain.Enums.LessonCategory category) =>
+        !HasCategoryAccounts || IsUnlimited ||
+        Categories.FirstOrDefault(item => item.Category == category) is not { } row || row.Available > 0;
 }
 
 public sealed record LessonCategorySummary(NO23.Web.Domain.Enums.LessonCategory Category, int Granted, int Converted, int Remaining, int Planned, int Available, int Completed, int? MonthlyLimit);

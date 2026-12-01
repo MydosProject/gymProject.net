@@ -62,6 +62,13 @@ public class ResetPasswordModel(
 
         if (result.Succeeded)
         {
+            // The user chose this password themselves, so it is no longer temporary.
+            if (user.MustChangePassword)
+            {
+                user.MustChangePassword = false;
+                await userManager.UpdateAsync(user);
+            }
+
             return RedirectToPage("./ResetPasswordConfirmation");
         }
 
@@ -86,7 +93,7 @@ public class ResetPasswordModel(
         [StringLength(
             100,
             ErrorMessage = "{0} en az {2}, en fazla {1} karakter olmalıdır.",
-            MinimumLength = 6)]
+            MinimumLength = 8)]
         [DataType(DataType.Password)]
         [Display(Name = "Yeni parola")]
         public string Password { get; set; } = string.Empty;

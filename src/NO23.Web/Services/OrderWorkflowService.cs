@@ -263,10 +263,10 @@ UserNotificationRealtimeService? notificationService = null)
 
         if (IsTerminal(order.Status))
         {
-            return "Tamamlanmis veya iptal edilmis siparislerde durum degistirilemez.";
+            return "Tamamlanmış veya iptal edilmiş siparişlerde durum değiştirilemez.";
         }
 
-        return "Bu siparis durumu gecisine izin verilmiyor.";
+        return "Bu sipariş durumu geçişine izin verilmiyor.";
     }
 
     private static string GetInvalidPaymentStatusMessage(
@@ -275,7 +275,7 @@ UserNotificationRealtimeService? notificationService = null)
     {
         if (order.Status == OrderStatus.Delivered && requestedPaymentStatus == PaymentStatus.Refunded)
         {
-            return "Teslim edilmis siparis iade edildi durumuna alinamaz.";
+            return "Teslim edilmiş sipariş iade edildi durumuna alınamaz.";
         }
 
         if (IsTerminal(order.Status))

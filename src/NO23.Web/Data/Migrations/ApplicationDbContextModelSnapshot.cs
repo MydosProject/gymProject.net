@@ -199,6 +199,9 @@ namespace NO23.Web.Data.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -3207,6 +3210,7 @@ namespace NO23.Web.Data.Migrations
                         .HasColumnType("character varying(60)");
 
                     b.Property<int>("StockQuantity")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<string>("Tags")
@@ -3225,7 +3229,10 @@ namespace NO23.Web.Data.Migrations
                     b.HasIndex("Sku")
                         .IsUnique();
 
-                    b.ToTable("ShopProducts");
+                    b.ToTable("ShopProducts", t =>
+                        {
+                            t.HasCheckConstraint("CK_ShopProducts_StockQuantity_NotNegative", "\"StockQuantity\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("NO23.Web.Domain.Entities.ShopProductVariant", b =>
@@ -3256,6 +3263,7 @@ namespace NO23.Web.Data.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<int>("StockQuantity")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
@@ -3266,7 +3274,10 @@ namespace NO23.Web.Data.Migrations
                     b.HasIndex("ShopProductId", "Size")
                         .IsUnique();
 
-                    b.ToTable("ShopProductVariants");
+                    b.ToTable("ShopProductVariants", t =>
+                        {
+                            t.HasCheckConstraint("CK_ShopProductVariants_StockQuantity_NotNegative", "\"StockQuantity\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("NO23.Web.Domain.Entities.ShoppingCart", b =>
