@@ -296,6 +296,7 @@ public class MembersController(
                 GuardianName = item.GuardianName,
                 GuardianPhone = item.GuardianPhone,
                 ServicePackageVariantId = item.ServicePackageVariantId,
+                OriginalServicePackageVariantId = item.ServicePackageVariantId,
                 MembershipEndsOn = item.MembershipEndsAtUtc.HasValue
                     ? DateOnly.FromDateTime(ClubTime.ToLocal(item.MembershipEndsAtUtc.Value))
                     : null,
@@ -369,6 +370,68 @@ public class MembersController(
             return View(model);
         }
 
+        var changingPackage = variant is not null && member.ServicePackageVariantId != model.ServicePackageVariantId;
+        var adminUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "admin";
+
+        // A package change is either a free correction or a sale that must show up in payments.
+        Order? packageSale = null;
+        if (changingPackage)
+        {
+            if (model.PackageChange is null || !Enum.IsDefined(model.PackageChange.Value))
+                ModelState.AddModelError(nameof(model.PackageChange),
+                    "Paketi değiştiriyorsunuz: bunun bir düzeltme mi yoksa yeni satış mı olduğunu seçin.");
+            else if (model.PackageChange == PackageChangeKind.Sale)
+            {
+                var sale = ManualOrderPaymentService.PreparePackageOrder(variant!, new ManualPaymentInputViewModel
+                {
+                    Method = model.PackageChangeMethod,
+                    Amount = model.PackageChangeAmount,
+                    InstallmentCount = 1,
+                    FirstDueDate = DateOnly.FromDateTime(ClubTime.Now),
+                    PriceAdjustmentNote = "Üye düzenleme ekranından paket değişikliği (yeni satış)."
+                }, family.DiscountPercent, adminUserId);
+                foreach (var error in sale.Errors) ModelState.AddModelError(nameof(model.PackageChangeAmount), error.ErrorMessage!);
+                packageSale = sale.Order;
+            }
+        }
+
+        // Lessons and group bookings after an earlier new end are shown first and cancelled only on purpose.
+        var currentEndDay = member.MembershipEndsAtUtc.HasValue
+            ? DateOnly.FromDateTime(ClubTime.ToLocal(member.MembershipEndsAtUtc.Value))
+            : (DateOnly?)null;
+        DateTime? newEndUtc = changingPackage
+            ? MemberPackageEntitlement.CalculateEndDate(variant!, DateTime.UtcNow)
+            : model.MembershipEndsOn is { } endsOn && endsOn != currentEndDay
+                ? ClubTime.ToUtc(endsOn.ToDateTime(MemberPackageEntitlement.LastMoment))
+                : null;
+        MembershipEndChange.Bookings? bookingsAfterEnd = null;
+        if (ModelState.IsValid && newEndUtc is { } endUtc)
+        {
+            bookingsAfterEnd = await MembershipEndChange.AfterAsync(dbContext, member.Id, endUtc);
+            if (bookingsAfterEnd.Count > 0 && !model.CancelBookingsAfterEnd)
+                ModelState.AddModelError(nameof(model.CancelBookingsAfterEnd),
+                    $"{bookingsAfterEnd.Describe()} Kaydetmek için \"{"Yeni bitişten sonraki dersleri iptal et ve hakları iade et"}\" kutusunu işaretleyin ya da bitiş tarihini değiştirmeyin.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            await LoadEditOptionsAsync(model.ServicePackageVariantId, model.AssignedTrainerId);
+            return View(model);
+        }
+
+        var cancelledNote = string.Empty;
+        if (bookingsAfterEnd is { Count: > 0 })
+        {
+            if (await MembershipEndChange.CancelAsync(dbContext, bookingsAfterEnd, adminUserId) is { } cancelError)
+            {
+                ModelState.AddModelError(nameof(model.CancelBookingsAfterEnd), cancelError);
+                await LoadEditOptionsAsync(model.ServicePackageVariantId, model.AssignedTrainerId);
+                return View(model);
+            }
+            cancelledNote = $" Yeni bitişten sonraki {bookingsAfterEnd.Lessons.Count} birebir ders ve " +
+                $"{bookingsAfterEnd.Reservations.Count} grup rezervasyonu iptal edildi; haklar iade edildi.";
+        }
+
         await using var transaction = dbContext.Database.IsRelational()
             ? await dbContext.Database.BeginTransactionAsync()
             : null;
@@ -401,7 +464,9 @@ public class MembersController(
             }
         }
         member.ServicePackageVariantId = model.ServicePackageVariantId;
-        if (!packageChanged && member.LessonPeriodId.HasValue && model.RemainingClassCredits != member.RemainingClassCredits)
+        // Cancelling bookings above gave credits back, so the balance the form was opened with is out of date.
+        var bookingsCancelled = bookingsAfterEnd is { Count: > 0 };
+        if (!packageChanged && !bookingsCancelled && member.LessonPeriodId.HasValue && model.RemainingClassCredits != member.RemainingClassCredits)
             return BadRequest("Kategori bakiyeleri Ders hakları ekranından gerekçeli olarak düzenlenmelidir.");
         if (!packageChanged)
         {
@@ -416,10 +481,18 @@ public class MembersController(
         member.FamilyCode = family.Code;
         member.SiblingDiscountPercent = family.DiscountPercent;
         member.FitnessGoal = model.FitnessGoal?.Trim();
-        if (!packageChanged)
+        if (!packageChanged && !bookingsCancelled)
             member.RemainingClassCredits = model.RemainingClassCredits;
         member.AssignedTrainerId = model.AssignedTrainerId;
         member.UpdatedAtUtc = DateTime.UtcNow;
+
+        if (packageSale is not null)
+        {
+            packageSale.MemberProfileId = member.Id;
+            packageSale.DeliveryFullName = $"{model.FirstName} {model.LastName}";
+            packageSale.DeliveryPhoneNumber = user.PhoneNumber ?? "-";
+            dbContext.Orders.Add(packageSale);
+        }
 
         var updateResult = await userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
@@ -431,7 +504,9 @@ public class MembersController(
         }
         await dbContext.SaveChangesAsync();
         if (transaction is not null) await transaction.CommitAsync();
-        TempData["StatusMessage"] = "Üye bilgileri güncellendi.";
+        TempData["StatusMessage"] = "Üye bilgileri güncellendi." +
+            (packageSale is not null ? $" Yeni paket için {packageSale.Total:N2} ₺ ödeme kaydı oluşturuldu; tahsilatı Ödeme Takibi'nden girin." : string.Empty) +
+            cancelledNote;
         return RedirectToAction(nameof(Index));
     }
 
@@ -450,6 +525,13 @@ public class MembersController(
             .Include(item => item.ApplicationUser)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (member is null) return NotFound();
+
+        // Deleting would leave the debt on an order no one is linked to.
+        if ((await BuildDeleteModelAsync(id))?.OpenDebt is > 0 and var openDebt)
+        {
+            TempData["ErrorMessage"] = $"Üyenin {openDebt:N2} ₺ ödenmemiş taksiti var. Silmeden önce tahsilatı kaydedin ya da ödeme planını iptal edin.";
+            return RedirectToAction(nameof(Delete), new { id });
+        }
 
         await using var transaction = dbContext.Database.IsRelational()
             ? await dbContext.Database.BeginTransactionAsync()
@@ -544,7 +626,12 @@ public class MembersController(
                 OrderCount = item.Orders.Count,
                 PersonalTrainingSessionCount = item.PersonalTrainingSessions.Count,
                 KitchenSubscriptionCount = item.KitchenSubscriptions.Count,
-                HasRelatedHistory = item.Orders.Any() || item.PersonalTrainingSessions.Any() || item.KitchenSubscriptions.Any()
+                HasRelatedHistory = item.Orders.Any() || item.PersonalTrainingSessions.Any() || item.KitchenSubscriptions.Any(),
+                OpenDebt = dbContext.OrderPaymentInstallments
+                    .Where(installment => installment.Order.MemberProfileId == item.Id && installment.PaidOn == null &&
+                        installment.Order.IsManualPayment && installment.Order.Status != OrderStatus.Cancelled &&
+                        installment.Order.PaymentStatus != PaymentStatus.Refunded)
+                    .Sum(installment => (decimal?)installment.Amount) ?? 0
             }).FirstOrDefaultAsync(); //AEO Silinemez Kuralı burada
     }
 

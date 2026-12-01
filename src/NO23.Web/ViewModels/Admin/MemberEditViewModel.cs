@@ -40,6 +40,23 @@ public class MemberEditViewModel
     [DataType(DataType.Date), Display(Name = "Üyelik bitiş tarihi")]
     public DateOnly? MembershipEndsOn { get; set; }
 
+    // Confirms cancelling (and refunding) lessons and group bookings after an earlier new end date.
+    [Display(Name = "Yeni bitişten sonraki dersleri iptal et ve hakları iade et")]
+    public bool CancelBookingsAfterEnd { get; set; }
+
+    // The member's stored package, so the page can tell a change (display only; the server re-reads it).
+    public int? OriginalServicePackageVariantId { get; set; }
+
+    // Required when the package changes: a free correction, or a sale that creates a payment record.
+    [Display(Name = "Paket değişikliği türü")]
+    public PackageChangeKind? PackageChange { get; set; }
+
+    [Display(Name = "Satış tutarı (₺)")]
+    public decimal? PackageChangeAmount { get; set; }
+
+    [Display(Name = "Ödeme yöntemi")]
+    public NO23.Web.Domain.Enums.PaymentMethod PackageChangeMethod { get; set; } = NO23.Web.Domain.Enums.PaymentMethod.Cash;
+
     [StringLength(32), Display(Name = "Kids aile kodu")]
     public string? FamilyCode { get; set; }
 
@@ -51,6 +68,15 @@ public class MemberEditViewModel
 
     [Display(Name = "Personel trainer")]
     public int? AssignedTrainerId { get; set; }
+}
+
+public enum PackageChangeKind
+{
+    [Display(Name = "Düzeltme — yanlış girilen paketi düzelt (ödeme kaydı oluşmaz)")]
+    Correction = 1,
+
+    [Display(Name = "Yeni satış — üye yeni paketi satın aldı (ödeme kaydı oluşur)")]
+    Sale = 2
 }
 
 public class MemberCreateViewModel
@@ -116,4 +142,7 @@ public class MemberDeleteViewModel
     public int OrderCount { get; init; }
     public int PersonalTrainingSessionCount { get; init; }
     public int KitchenSubscriptionCount { get; init; }
+
+    // Unpaid installments on valid plans; a member who still owes money cannot be deleted.
+    public decimal OpenDebt { get; init; }
 }

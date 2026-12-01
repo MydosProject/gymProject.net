@@ -1,6 +1,8 @@
 @model TrainerFormViewModel
 @{
     ViewData["Title"] = "Eğitmen Düzenle";
+    var workload = ViewBag.Workload as NO23.Web.Services.TrainerHandover.Workload;
+    var handoverTrainers = ViewBag.HandoverTrainers as List<SelectListItem> ?? [];
 }
 
 <section class="py-5">
@@ -10,7 +12,39 @@
             <h1 class="h3 mt-2">Eğitmen Düzenle</h1>
         </div>
 
+        @if (TempData["StatusMessage"] is string status)
+        { <div class="alert alert-success" role="status">@status</div> }
+        @if (TempData["ErrorMessage"] is string error)
+        { <div class="alert alert-danger" role="alert">@error</div> }
+
         <partial name="_TrainerForm" model="Model" />
+
+        @if (workload is not null && (workload.HasUpcomingClasses || workload.AssignedMembers > 0 || workload.OpenRequests > 0))
+        {
+            @* Moving the work is what makes it safe to take a trainer off the schedule. *@
+            <section class="admin-form-card border rounded-3 p-3 mt-4" aria-labelledby="handover-title">
+                <h2 id="handover-title" class="h5">Dersleri başka antrenöre devret</h2>
+                <p class="mb-2">Bu antrenörün ileri tarihli işleri: <strong>@workload.Describe()</strong>.</p>
+                <p class="text-muted small">Devirde birebir dersler aynı saatte kalır, grup dersleri ve atanmış üyeler yeni antrenöre geçer. Yeni antrenörün o saatlerde dersi varsa hiçbir şey aktarılmaz ve çakışmalar listelenir.</p>
+                @if (handoverTrainers.Count == 0)
+                {
+                    <p class="text-danger mb-0">Devredilecek başka aktif antrenör yok.</p>
+                }
+                else
+                {
+                    <form method="post" asp-action="Handover" asp-route-id="@Model.Id" class="row g-2 align-items-end"
+                          data-submit-once data-confirm="Bu antrenörün ileri tarihli tüm dersleri seçilen antrenöre devredilsin mi?">
+                        <div class="col-md-6">
+                            <label for="targetTrainerId" class="form-label">Yeni antrenör</label>
+                            <select id="targetTrainerId" name="targetTrainerId" asp-items="handoverTrainers" class="form-select" required></select>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-dark">Dersleri devret</button>
+                        </div>
+                    </form>
+                }
+            </section>
+        }
     </div>
 </section>
 

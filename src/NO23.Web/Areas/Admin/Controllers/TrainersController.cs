@@ -5,6 +5,7 @@ using NO23.Web.Data;
 using NO23.Web.Data.Seed;
 using NO23.Web.Domain.Entities;
 using NO23.Web.ViewModels.Admin;
+using NO23.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.WebUtilities;
@@ -116,6 +117,7 @@ public class TrainersController(
             return NotFound();
         }
 
+        await LoadHandoverAsync(id);
         return View(MapToFormModel(trainer));
     }
 
@@ -140,10 +142,42 @@ public class TrainersController(
             return NotFound();
         }
 
+        // Upcoming lessons and classes must move to another trainer before this one stops.
+        if (trainer.IsActive && !model.IsActive &&
+            await TrainerHandover.UpcomingAsync(dbContext, id, DateTime.UtcNow) is { HasUpcomingClasses: true } workload)
+        {
+            ModelState.AddModelError(nameof(model.IsActive),
+                $"Antrenörün ileri tarihli {workload.Lessons} birebir dersi ve {workload.GroupSessions} grup dersi seansı var. " +
+                "Pasife almadan önce aşağıdan dersleri başka bir antrenöre devredin.");
+            await LoadHandoverAsync(id);
+            return View(model);
+        }
+
         ApplyFormModel(trainer, model);
         await dbContext.SaveChangesAsync();
 
         return RedirectToAction(nameof(Index));
+    }
+
+    // Moves the trainer's upcoming lessons, group classes, assigned members and open requests to another trainer.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Handover(int id, int targetTrainerId)
+    {
+        var result = await TrainerHandover.TransferAsync(dbContext, id, targetTrainerId,
+            User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "admin", DateTime.UtcNow);
+        TempData[result.Succeeded ? "StatusMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    private async Task LoadHandoverAsync(int id)
+    {
+        ViewBag.Workload = await TrainerHandover.UpcomingAsync(dbContext, id, DateTime.UtcNow);
+        ViewBag.HandoverTrainers = await dbContext.Trainers.AsNoTracking()
+            .Where(trainer => trainer.IsActive && trainer.Id != id)
+            .OrderBy(trainer => trainer.FirstName).ThenBy(trainer => trainer.LastName)
+            .Select(trainer => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(trainer.FirstName + " " + trainer.LastName, trainer.Id.ToString()))
+            .ToListAsync();
     }
 
     [HttpGet]

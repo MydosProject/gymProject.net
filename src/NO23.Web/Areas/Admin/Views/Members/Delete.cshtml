@@ -30,12 +30,29 @@
                 <div class="alert alert-danger">Bu işlem geri alınamaz. Üyenin giriş hesabı da silinecektir.</div>
             }
 
+            @if (TempData["ErrorMessage"] is string deleteError && Model.OpenDebt <= 0)
+            {
+                <div class="alert alert-danger" role="alert">@deleteError</div>
+            }
+
+            @if (Model.OpenDebt > 0)
+            {
+                <div class="alert alert-danger" role="alert">
+                    Bu üyenin <strong>@Model.OpenDebt.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) ₺</strong>
+                    ödenmemiş taksiti var. Borç kapanmadan üye silinemez: tahsilatı kaydedin ya da ödeme planını iptal edin.
+                    <a asp-action="Payments" asp-route-id="@Model.Id">Ödeme geçmişini aç</a>
+                </div>
+            }
+
             <div class="d-flex justify-content-end gap-2">
                 <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
-                <form method="post">
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <button class="btn btn-danger" type="submit">Üyeyi kalıcı olarak sil</button>
-                </form>
+                @if (Model.OpenDebt <= 0)
+                {
+                    <form method="post">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button class="btn btn-danger" type="submit">Üyeyi kalıcı olarak sil</button>
+                    </form>
+                }
             </div>
         </div>
     </div>

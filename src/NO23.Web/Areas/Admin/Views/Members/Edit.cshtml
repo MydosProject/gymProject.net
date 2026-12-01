@@ -92,6 +92,38 @@
                     <label asp-for="MembershipEndsOn" class="form-label"></label>
                     <input asp-for="MembershipEndsOn" type="date" class="form-control" />
                     <small class="form-text text-muted">Eski üyelerde tarih bilinmiyorsa burada girin. Paket değişirse bitiş tarihi yeni paketin süresine göre hesaplanır.</small>
+                    <label class="form-check mt-2">
+                        <input asp-for="CancelBookingsAfterEnd" class="form-check-input" />
+                        <span class="form-check-label">@Html.DisplayNameFor(model => model.CancelBookingsAfterEnd)</span>
+                    </label>
+                    <small class="form-text text-muted d-block">Bitiş öne alınırsa, sonrasındaki birebir dersler ve grup rezervasyonları ancak bu kutu işaretliyken iptal edilir.</small>
+                    <span asp-validation-for="CancelBookingsAfterEnd" class="text-danger d-block"></span>
+                </div>
+                <div class="col-12" id="packageChangeField" data-original-variant="@Model.OriginalServicePackageVariantId">
+                    <input type="hidden" asp-for="OriginalServicePackageVariantId" />
+                    <fieldset class="border rounded-3 p-3">
+                        <legend class="form-label fs-6 mb-2">Paket değişikliği</legend>
+                        @foreach (var kind in Enum.GetValues<PackageChangeKind>())
+                        {
+                            <label class="form-check">
+                                <input type="radio" asp-for="PackageChange" value="@kind" class="form-check-input" />
+                                <span class="form-check-label">@kind.GetDisplayName()</span>
+                            </label>
+                        }
+                        <span asp-validation-for="PackageChange" class="text-danger d-block"></span>
+                        <div class="row g-3 mt-1" id="packageSaleFields">
+                            <div class="col-md-6">
+                                <label asp-for="PackageChangeAmount" class="form-label"></label>
+                                <input asp-for="PackageChangeAmount" type="number" min="0.01" step="0.01" class="form-control" placeholder="Boş bırakılırsa katalog fiyatı" />
+                                <span asp-validation-for="PackageChangeAmount" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="PackageChangeMethod" class="form-label"></label>
+                                <select asp-for="PackageChangeMethod" asp-items="Html.GetEnumSelectList<PaymentMethod>()" class="form-select"></select>
+                            </div>
+                            <small class="form-text text-muted">Bugün vadeli, tek taksitli bir ödeme kaydı oluşur; tahsilatı Ödeme Takibi'nden girersiniz.</small>
+                        </div>
+                    </fieldset>
                 </div>
                 <div class="col-md-6" id="familyCodeField">
                     <label asp-for="FamilyCode" class="form-label"></label>
@@ -127,6 +159,18 @@
             const family = document.getElementById('familyCodeField');
             const toggle = () => family.hidden = select.selectedOptions[0]?.dataset.category !== 'KidsClub';
             select.addEventListener('change', toggle); toggle();
+
+            // The correction / sale choice only matters when a different package is picked.
+            const change = document.getElementById('packageChangeField');
+            const saleFields = document.getElementById('packageSaleFields');
+            const syncChange = () => {
+                change.hidden = select.value === (change.dataset.originalVariant ?? '');
+                const sale = change.querySelector('input[type=radio][value="Sale"]')?.checked;
+                saleFields.hidden = !sale;
+            };
+            select.addEventListener('change', syncChange);
+            change.addEventListener('change', syncChange);
+            syncChange();
         })();
     </script>
 }
