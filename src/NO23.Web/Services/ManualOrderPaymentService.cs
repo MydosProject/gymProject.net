@@ -154,6 +154,113 @@ public sealed class ManualOrderPaymentService(ApplicationDbContext dbContext, IL
         return await ActivatePaidServicesAsync(order);
     }
 
+    // Takes back a collection entered by mistake: the installment waits for payment again.
+    public async Task<string?> UndoInstallmentAsync(int orderId, int installmentId, string? reason,
+        string? userName)
+    {
+        reason = reason?.Trim();
+        if (string.IsNullOrEmpty(reason)) return "Tahsilatı neden geri aldığınızı yazın.";
+        if (reason.Length > 200) return "Gerekçe en fazla 200 karakter olabilir.";
+        await using var transaction = await BeginOrderPaymentTransactionAsync(orderId);
+        var order = await LoadPaymentOrderAsync(orderId);
+        if (order is null) return "Manuel ödeme kaydı bulunamadı.";
+        if (order.Status == OrderStatus.Cancelled || order.PaymentStatus == PaymentStatus.Refunded)
+            return "İptal veya iade edilen kayıtta tahsilat geri alınamaz.";
+        var installment = order.PaymentInstallments.FirstOrDefault(item => item.Id == installmentId);
+        if (installment is null) return "Taksit bulunamadı.";
+        if (installment.PaidOn is not { } paidOn) return "Bu taksitte geri alınacak bir tahsilat yok.";
+        // An active Kitchen plan was started by this payment; taking the money back here would leave it running unpaid.
+        if (order.Type == OrderType.KitchenSubscription && order.KitchenSubscriptionId is { } subscriptionId &&
+            await dbContext.KitchenSubscriptions.AnyAsync(item => item.Id == subscriptionId && item.Status == KitchenSubscriptionStatus.Active))
+            return "Bu ödemeyle Kitchen paketi aktifleştirildiği için tahsilat geri alınamaz.";
+
+        installment.PaidOn = null;
+        installment.PaymentReference = null;
+        installment.RecordedByUserId = null;
+        ReconcilePaymentStatus(order);
+        AppendNote(order, $"{ClubTime.Now:dd.MM.yyyy HH:mm}: {installment.Number}. taksit tahsilatı " +
+            $"({Money(installment.Amount)}, {paidOn:dd.MM.yyyy}) geri alındı{By(userName)}. Gerekçe: {reason}");
+        order.UpdatedAtUtc = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
+        return null;
+    }
+
+    // Replaces the installments not yet collected with a new plan for the amount still owed.
+    // Collected installments stay as they are.
+    public async Task<string?> ReplanInstallmentsAsync(int orderId, IReadOnlyList<PaymentInstallmentInputViewModel> rows,
+        string? recordedByUserId, string? userName)
+    {
+        if (rows.Count is < 1 or > 36) return "Taksit sayısı 1 ile 36 arasında olmalıdır.";
+        Order? order;
+        await using (var transaction = await BeginOrderPaymentTransactionAsync(orderId))
+        {
+            order = await LoadPaymentOrderAsync(orderId);
+            if (order is null) return "Manuel ödeme kaydı bulunamadı.";
+            if (order.Status == OrderStatus.Cancelled || order.PaymentStatus == PaymentStatus.Refunded)
+                return "İptal veya iade edilen kaydın taksit planı değiştirilemez.";
+            var open = OpenAmount(order);
+            if (open <= 0) return "Bu kaydın tahsil edilmemiş tutarı yok.";
+            var today = DateOnly.FromDateTime(ClubTime.Now);
+            for (var index = 0; index < rows.Count; index++)
+            {
+                var row = rows[index];
+                if (row.Amount is null or <= 0 || decimal.Round(row.Amount.Value, 2) != row.Amount)
+                    return $"{index + 1}. taksit için sıfırdan büyük, en fazla iki ondalıklı bir tutar girin.";
+                if (row.DueDate < today.AddYears(-10) || row.DueDate > today.AddYears(5) ||
+                    (index > 0 && row.DueDate < rows[index - 1].DueDate))
+                    return "Taksit vadeleri geçerli ve tarih sırasına uygun olmalıdır.";
+                if (row.PaidOn.HasValue && (row.PaidOn > today || row.PaidOn < today.AddYears(-10)))
+                    return "Tahsilat tarihi gelecekte olamaz.";
+            }
+            if (rows.Sum(row => row.Amount!.Value) != open)
+                return $"Taksit tutarlarının toplamı kalan tutarla ({Money(open)}) aynı olmalıdır.";
+
+            var collected = order.PaymentInstallments.Where(item => item.PaidOn.HasValue).ToList();
+            var replaced = order.PaymentInstallments.Where(item => !item.PaidOn.HasValue).ToList();
+            foreach (var item in replaced) order.PaymentInstallments.Remove(item);
+            dbContext.OrderPaymentInstallments.RemoveRange(replaced);
+            // Save the removals first: the new rows may reuse their numbers, which are unique per order.
+            await dbContext.SaveChangesAsync();
+            var number = collected.Count == 0 ? 1 : collected.Max(item => item.Number) + 1;
+            foreach (var row in rows)
+                order.PaymentInstallments.Add(new OrderPaymentInstallment
+                {
+                    Number = number++, Amount = row.Amount!.Value, DueDate = row.DueDate, PaidOn = row.PaidOn,
+                    RecordedByUserId = row.PaidOn.HasValue ? recordedByUserId : null
+                });
+            ReconcilePaymentStatus(order);
+            AppendNote(order, $"{ClubTime.Now:dd.MM.yyyy HH:mm}: kalan {Money(open)} {rows.Count} taksite bölündü{By(userName)}.");
+            order.UpdatedAtUtc = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
+        }
+        return await ActivatePaidServicesAsync(order);
+    }
+
+    // What is still owed: the total less the installments already collected.
+    public static decimal OpenAmount(Order order) =>
+        order.PaymentInstallments.Count == 0
+            ? order.PaymentStatus == PaymentStatus.Paid ? 0m : order.Total
+            : order.Total - order.PaymentInstallments.Where(item => item.PaidOn.HasValue).Sum(item => item.Amount);
+
+    private const int NotesLength = 500;
+
+    // Notes hold the sale details first; the newest change is kept when the column would overflow.
+    private static void AppendNote(Order order, string text)
+    {
+        if (text.Length > NotesLength) text = text[..NotesLength];
+        var notes = string.IsNullOrWhiteSpace(order.Notes) ? text : $"{order.Notes.TrimEnd()} · {text}";
+        if (notes.Length > NotesLength)
+            notes = $"{order.Notes!.TrimEnd()[..Math.Max(0, NotesLength - text.Length - 4)]}… · {text}";
+        order.Notes = notes.Length > NotesLength ? text : notes;
+    }
+
+    private static string By(string? userName) => string.IsNullOrWhiteSpace(userName) ? "" : $" ({userName})";
+
+    private static string Money(decimal value) =>
+        $"{value.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} ₺";
+
     public async Task<string?> RetryActivationAsync(int orderId)
     {
         Order? order;

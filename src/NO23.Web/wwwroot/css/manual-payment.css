@@ -51,3 +51,25 @@
         padding-top: 0;
     }
 }
+
+.manual-payment-undo {
+    margin-top: .35rem;
+}
+
+.manual-payment-undo summary,
+.manual-payment-replan > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.manual-payment-undo summary {
+    font-size: .85rem;
+}
+
+.manual-payment-undo[open] .manual-payment-collection {
+    margin-top: .5rem;
+}
+
+.manual-payment-replan .manual-payment-plan {
+    margin-top: .75rem;
+}

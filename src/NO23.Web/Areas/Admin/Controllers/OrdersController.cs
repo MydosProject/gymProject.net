@@ -170,6 +170,27 @@ public class OrdersController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UndoInstallment(int id, int installmentId, string? reason)
+    {
+        var error = await new ManualOrderPaymentService(dbContext).UndoInstallmentAsync(id, installmentId, reason, User.Identity?.Name);
+        TempData[error is null ? "SuccessMessage" : "ErrorMessage"] = error ?? "Tahsilat geri alındı; taksit yeniden tahsilat bekliyor.";
+        return RedirectToAction(nameof(Payment), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReplanInstallments(int id, InstallmentReplanInputViewModel input)
+    {
+        var error = ModelState.IsValid
+            ? await new ManualOrderPaymentService(dbContext).ReplanInstallmentsAsync(id, input.Installments,
+                User.FindFirstValue(ClaimTypes.NameIdentifier), User.Identity?.Name)
+            : "Taksit tutarlarını ve tarihlerini kontrol edin.";
+        TempData[error is null ? "SuccessMessage" : "ErrorMessage"] = error ?? "Yeni taksit planı kaydedildi.";
+        return RedirectToAction(nameof(Payment), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> RetryActivation(int id)
     {
         var error = await new ManualOrderPaymentService(dbContext).RetryActivationAsync(id);

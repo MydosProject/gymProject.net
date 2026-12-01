@@ -16,6 +16,11 @@
         installments.Count > 0 && installments.All(item => item.PaidOn.HasValue) &&
         (Model.KitchenSubscription?.Status != KitchenSubscriptionStatus.Active ||
          Model.KitchenSubscription?.MealPlan?.Status != KitchenMealPlanStatus.Generated);
+    // Collections that started a Kitchen plan cannot be taken back here.
+    var kitchenActive = Model.KitchenSubscription?.Status == KitchenSubscriptionStatus.Active;
+    var unpaid = installments.Where(item => !item.PaidOn.HasValue).ToList();
+    var canReplan = canCollect && remaining > 0;
+    var replanFirstDue = unpaid.Count > 0 ? unpaid.Min(item => item.DueDate) : today;
     var memberName = Model.MemberProfile is null
         ? Model.DeliveryFullName
         : $"{Model.MemberProfile.ApplicationUser.FirstName} {Model.MemberProfile.ApplicationUser.LastName}".Trim();
@@ -87,6 +92,20 @@
                                         <button type="submit" class="btn btn-dark btn-sm">Tahsilatı kaydet</button>
                                     </form>
                                 }
+                                else if (installment.PaidOn is { } paidOn && canCollect && !kitchenActive)
+                                {
+                                    <span class="text-muted small">Tahsil edildi</span>
+                                    <details class="manual-payment-undo">
+                                        <summary>Tahsilatı geri al</summary>
+                                        <form asp-action="UndoInstallment" method="post" class="manual-payment-collection" data-submit-once data-confirm="@($"{installment.Number}. taksitin {paidOn:dd.MM.yyyy} tarihli {Money(installment.Amount)} tahsilatı geri alınsın mı? Taksit yeniden tahsilat bekliyor olarak görünür.")">
+                                            <input type="hidden" name="id" value="@Model.Id" />
+                                            <input type="hidden" name="installmentId" value="@installment.Id" />
+                                            <label for="undo-reason-@installment.Id" class="form-label mb-0">Gerekçe</label>
+                                            <input id="undo-reason-@installment.Id" name="reason" class="form-control" maxlength="200" required placeholder="Örn. yanlış girildi" />
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Tahsilatı geri al</button>
+                                        </form>
+                                    </details>
+                                }
                                 else
                                 { <span class="text-muted small">@(installment.PaidOn.HasValue ? "Tahsil edildi" : "Tahsilat kapalı")</span> }
                             </td>
@@ -95,5 +114,44 @@
                 </tbody>
             </table>
         </div>
+        @if (canReplan)
+        {
+            <details class="admin-form-card mt-4 manual-payment-replan">
+                <summary>Kalan tutarı yeniden taksitlendir</summary>
+                <form asp-action="ReplanInstallments" method="post" data-submit-once data-confirm="@($"Tahsil edilmemiş {unpaid.Count} taksit silinip kalan {Money(remaining)} yeni plana göre oluşturulsun mu?")">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <section class="manual-payment-plan" data-manual-payment-plan data-fixed-amount data-field-prefix="" data-total-mismatch="Taksit toplamı, kalan tutarla aynı olmalıdır." data-today="@today.ToString("yyyy-MM-dd")" data-earliest-date="@today.AddYears(-10).ToString("yyyy-MM-dd")" data-latest-due="@today.AddYears(5).ToString("yyyy-MM-dd")">
+                        <p class="text-muted">Tahsil edilmemiş taksitler silinir ve kalan tutar bu plana göre yeniden oluşturulur. Tahsil edilmiş taksitler değişmez. Önceden ödenmiş bir taksit varsa tahsilat tarihini girin.</p>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label for="replan-amount" class="form-label">Taksitlendirilecek tutar</label>
+                                <input id="replan-amount" type="number" step="0.01" class="form-control" value="@remaining.ToString("0.00", CultureInfo.InvariantCulture)" readonly data-payment-amount />
+                            </div>
+                            <div class="col-md-3">
+                                <label for="InstallmentCount" class="form-label">Taksit sayısı</label>
+                                <input id="InstallmentCount" name="InstallmentCount" type="number" min="1" max="36" value="@Math.Max(1, unpaid.Count)" class="form-control" data-payment-count />
+                            </div>
+                            <div class="col-md-3">
+                                <label for="FirstDueDate" class="form-label">İlk vade</label>
+                                <input id="FirstDueDate" name="FirstDueDate" type="date" value="@replanFirstDue.ToString("yyyy-MM-dd")" min="@today.AddYears(-10).ToString("yyyy-MM-dd")" max="@today.AddYears(5).ToString("yyyy-MM-dd")" class="form-control" data-payment-first-due />
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end">
+                                <button type="button" class="btn btn-outline-dark" data-payment-regenerate>Taksitleri yeniden oluştur</button>
+                            </div>
+                        </div>
+                        <div class="manual-payment-installments mt-3" data-payment-installments></div>
+                        <p class="manual-payment-summary mt-3 mb-0" data-payment-summary aria-live="polite"></p>
+                        <p class="text-danger mt-2 mb-0" data-payment-plan-error role="alert" hidden></p>
+                    </section>
+                    <button type="submit" class="btn btn-dark mt-3">Yeni taksit planını kaydet</button>
+                </form>
+            </details>
+        }
     </div>
 </section>
+@section Scripts {
+    @if (canReplan)
+    {
+        <script src="~/js/manual-payment-plan.js" asp-append-version="true"></script>
+    }
+}

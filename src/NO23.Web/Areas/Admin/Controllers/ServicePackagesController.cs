@@ -153,6 +153,9 @@ public class ServicePackagesController(ApplicationDbContext dbContext) : Control
             ModelState.AddModelError(nameof(model.MonthlyPrice), "Aylık abonelikte sıfırdan büyük aylık fiyat zorunludur.");
         if (!model.PriceOnRequest && model.BillingType == ServicePackageBillingType.OneTime && model.TotalPrice <= 0 && PriceWasRead(nameof(model.TotalPrice)))
             ModelState.AddModelError(nameof(model.TotalPrice), "Toplam fiyat sıfırdan büyük olmalıdır veya teklif seçeneğini işaretlemelisin.");
+        // Left empty, a one-time package would silently run for one month: too short for most lesson packs.
+        if (model.BillingType == ServicePackageBillingType.OneTime && model.DurationMonths is not > 0 && model.DurationDays is not > 0)
+            ModelState.AddModelError(nameof(model.DurationDays), "Paketin geçerlilik süresini ay veya gün olarak girin.");
         if (model.BonusMonths > 0 && (model.DurationMonths is not > 0 || !model.LessonsRenewMonthly))
             ModelState.AddModelError(nameof(model.BonusMonths), "Hediye ay için paket süresini ve aylık yenilenen ders haklarını belirtmelisin.");
         if (model.DurationMonths.HasValue && model.BonusMonths > model.DurationMonths.Value)

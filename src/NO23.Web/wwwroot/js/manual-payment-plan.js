@@ -29,7 +29,11 @@
         const summary = plan.querySelector('[data-payment-summary]');
         const error = plan.querySelector('[data-payment-plan-error]');
         const today = plan.dataset.today;
-        if (!form || !variant || !method || !amount || !count || !firstDue || !rows) return;
+        // Field names are "Payment.Installments[i]…" on member registration and "Installments[i]…" when
+        // the amount still owed on an existing payment is split again (no package or method to pick there).
+        const prefix = plan.dataset.fieldPrefix ?? 'Payment.';
+        const totalMismatch = plan.dataset.totalMismatch || 'Taksit toplamı, toplam ödeme tutarıyla aynı olmalıdır.';
+        if (!form || !amount || !count || !firstDue || !rows || (!plan.hasAttribute('data-fixed-amount') && (!variant || !method))) return;
 
         function setError(message) {
             error.textContent = message;
@@ -37,7 +41,7 @@
         }
 
         function summarize(checkDates = false) {
-            if (!variant.value && !checkDates) {
+            if (variant && !variant.value && !checkDates) {
                 summary.textContent = 'Ödeme tutarı, paket seçildiğinde otomatik hesaplanır.';
                 setError('');
                 return true;
@@ -58,7 +62,7 @@
             }
             summary.textContent = `Taksit toplamı: ${money.format(total / 100)} · Tahsil edilen: ${money.format(collected / 100)} · Kalan: ${money.format(Math.max(0, total - collected) / 100)}`;
             if (target === null || target <= 0) message = 'Paket seçin veya toplam ödeme tutarını girin.';
-            else if (total !== target) message = 'Taksit toplamı, toplam ödeme tutarıyla aynı olmalıdır.';
+            else if (total !== target) message = totalMismatch;
             if (!Number.isInteger(Number(count.value)) || Number(count.value) < 1 || Number(count.value) > 36)
                 message = 'Taksit sayısı 1 ile 36 arasında olmalıdır.';
             else if (installments.length !== Number(count.value))
@@ -69,8 +73,8 @@
 
         function makeField(index, property, labelText, value, type) {
             const field = document.createElement('div');
-            const name = `Payment.Installments[${index}].${property}`;
-            const id = `Payment_Installments_${index}__${property}`;
+            const name = `${prefix}Installments[${index}].${property}`;
+            const id = `${prefix.replaceAll('.', '_')}Installments_${index}__${property}`;
             const label = document.createElement('label');
             label.className = 'form-label';
             label.htmlFor = id;
@@ -174,7 +178,7 @@
         }
 
         form.addEventListener('change', event => {
-            if (event.target.matches('[data-package-category], [data-package-choice], [data-package-variant]')) syncPackage(true);
+            if (variant && event.target.matches('[data-package-category], [data-package-choice], [data-package-variant]')) syncPackage(true);
         });
         family?.addEventListener('input', () => {
             const previous = amount.value;
@@ -191,6 +195,7 @@
         form.addEventListener('submit', event => {
             if (!summarize(true)) event.preventDefault();
         });
-        syncPackage(plan.dataset.hasInstallmentRows !== 'true', true);
+        if (variant && method) syncPackage(plan.dataset.hasInstallmentRows !== 'true', true);
+        else generateRows();
     });
 })();

@@ -34,6 +34,18 @@ public class ManualPaymentInputViewModel
     public List<PaymentInstallmentInputViewModel> Installments { get; set; } = [];
 }
 
+// A new plan for the amount still owed on a manual payment (the order payment page).
+public class InstallmentReplanInputViewModel
+{
+    [Range(1, 36), Display(Name = "Taksit sayısı")]
+    public int InstallmentCount { get; set; } = 1;
+
+    [DataType(DataType.Date), Display(Name = "İlk vade")]
+    public DateOnly FirstDueDate { get; set; } = DateOnly.FromDateTime(ClubTime.Now);
+
+    public List<PaymentInstallmentInputViewModel> Installments { get; set; } = [];
+}
+
 public class PaymentInstallmentInputViewModel
 {
     [ModelBinder(BinderType = typeof(MoneyAmountModelBinder)), Display(Name = "Tutar")]
