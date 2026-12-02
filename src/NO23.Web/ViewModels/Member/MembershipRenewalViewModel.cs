@@ -36,7 +36,7 @@ public sealed class MembershipRenewalInputViewModel
     [Required, StringLength(160)]
     public string FullName { get; set; } = string.Empty;
 
-    [Required, StringLength(40)]
+    [Required, StringLength(40), NO23.Web.Infrastructure.Validation.TurkishPhone]
     public string Phone { get; set; } = string.Empty;
 
     [Required, StringLength(500)]

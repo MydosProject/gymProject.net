@@ -115,24 +115,24 @@
                             <span>Mevcut şifre</span>
                             <input asp-for="ChangePassword.CurrentPassword"
                                    autocomplete="current-password" />
-                            <small asp-validation-for="ChangePassword.CurrentPassword"
-                                   class="text-danger"></small>
+                            <span asp-validation-for="ChangePassword.CurrentPassword"
+                                   class="text-danger"></span>
                         </label>
 
                         <label>
                             <span>Yeni şifre</span>
                             <input asp-for="ChangePassword.NewPassword"
                                    autocomplete="new-password" />
-                            <small asp-validation-for="ChangePassword.NewPassword"
-                                   class="text-danger"></small>
+                            <span asp-validation-for="ChangePassword.NewPassword"
+                                   class="text-danger"></span>
                         </label>
 
                         <label>
                             <span>Yeni şifre tekrar</span>
                             <input asp-for="ChangePassword.ConfirmPassword"
                                    autocomplete="new-password" />
-                            <small asp-validation-for="ChangePassword.ConfirmPassword"
-                                   class="text-danger"></small>
+                            <span asp-validation-for="ChangePassword.ConfirmPassword"
+                                   class="text-danger"></span>
                         </label>
                     </div>
 

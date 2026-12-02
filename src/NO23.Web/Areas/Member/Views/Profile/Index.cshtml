@@ -74,13 +74,13 @@
                     <label>
                         <span>Ad</span>
                         <input asp-for="FirstName" autocomplete="given-name" />
-                        <small asp-validation-for="FirstName"></small>
+                        <span asp-validation-for="FirstName" class="text-danger small"></span>
                     </label>
 
                     <label>
                         <span>Soyad</span>
                         <input asp-for="LastName" autocomplete="family-name" />
-                        <small asp-validation-for="LastName"></small>
+                        <span asp-validation-for="LastName" class="text-danger small"></span>
                     </label>
 
                     <label class="member-account-field-wide">
@@ -88,7 +88,7 @@
                         <input asp-for="PhoneNumber"
                                autocomplete="tel"
                                placeholder="05__ ___ __ __" />
-                        <small asp-validation-for="PhoneNumber"></small>
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
                     </label>
                 </div>
 
@@ -108,7 +108,7 @@
                             </div>
                         }
                     </div>
-                    <small asp-validation-for="SelectedAllergenIds" class="text-danger"></small>
+                    <span asp-validation-for="SelectedAllergenIds" class="text-danger"></span>
                 </div>
 
                 <button class="member-account-submit" type="submit">

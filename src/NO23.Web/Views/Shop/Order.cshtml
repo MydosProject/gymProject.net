@@ -160,7 +160,7 @@
                     </div>
                     <div class="public-order-field">
                         <label for="guestDeliveryDate">Teslimat Tarihi</label>
-                        <input id="guestDeliveryDate" name="input.DeliveryDate" type="date" value="@Model.Input.DeliveryDate.ToString("yyyy-MM-dd")" />
+                        <input id="guestDeliveryDate" name="input.DeliveryDate" type="date" value="@Model.Input.DeliveryDate.ToString("yyyy-MM-dd")" min="@DateOnly.FromDateTime(NO23.Web.Services.ClubTime.Today).ToString("yyyy-MM-dd")" />
                         @Html.ValidationMessage("input.DeliveryDate", null, new { @class = "public-order-error" })
                     </div>
                     <div class="public-order-field public-order-field-wide">

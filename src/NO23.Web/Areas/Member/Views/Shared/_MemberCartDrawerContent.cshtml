@@ -188,7 +188,7 @@ else
                 </div>
                 <div class="shop-form-field">
                     <label asp-for="CheckoutInput.DeliveryDate">Teslimat Tarihi</label>
-                    <input asp-for="CheckoutInput.DeliveryDate" type="date" />
+                    <input asp-for="CheckoutInput.DeliveryDate" type="date" min="@DateOnly.FromDateTime(NO23.Web.Services.ClubTime.Today).ToString("yyyy-MM-dd")" />
                     <span asp-validation-for="CheckoutInput.DeliveryDate"></span>
                 </div>
                 @if (Model.CartItems.Any(item => item.ItemType == "KitchenMenuItem"))

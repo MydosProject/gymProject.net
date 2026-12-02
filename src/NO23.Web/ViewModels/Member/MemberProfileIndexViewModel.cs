@@ -14,7 +14,7 @@ public class MemberProfileIndexViewModel
     [Display(Name = "Soyad")]
     public string LastName { get; set; } = string.Empty;
 
-    [Phone(ErrorMessage = "Geçerli bir telefon numarası girmelisin.")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone]
     [StringLength(32, ErrorMessage = "Telefon numarası en fazla 32 karakter olabilir.")]
     [Display(Name = "Telefon")]
     public string? PhoneNumber { get; set; }

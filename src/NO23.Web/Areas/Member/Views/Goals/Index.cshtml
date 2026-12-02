@@ -79,7 +79,7 @@
                     <textarea asp-for="FitnessGoal"
                               rows="6"
                               placeholder="Örneğin: Kuvvetimi artırmak, yağ oranımı düşürmek ve haftada üç gün düzenli antrenman yapmak istiyorum."></textarea>
-                    <small asp-validation-for="FitnessGoal"></small>
+                    <span asp-validation-for="FitnessGoal" class="text-danger small"></span>
                 </label>
 
                 <div class="member-goal-note">

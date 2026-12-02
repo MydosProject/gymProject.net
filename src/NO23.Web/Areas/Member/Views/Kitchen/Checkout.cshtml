@@ -138,7 +138,7 @@
                         <input asp-for="FullName"
                                autocomplete="name" />
 
-                        <small asp-validation-for="FullName"></small>
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
                     </label>
 
                     <label class="member-kitchen-checkout-field">
@@ -147,7 +147,7 @@
                         <input asp-for="PhoneNumber"
                                autocomplete="tel" />
 
-                        <small asp-validation-for="PhoneNumber"></small>
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
                     </label>
 
                     <label class="member-kitchen-checkout-field is-wide"
@@ -158,7 +158,7 @@
                                   rows="3"
                                   autocomplete="street-address"></textarea>
 
-                        <small asp-validation-for="AddressLine"></small>
+                        <span asp-validation-for="AddressLine" class="text-danger small"></span>
                     </label>
 
                     <label class="member-kitchen-checkout-field"
@@ -172,7 +172,7 @@
                             <option value="">İl seçin</option>
                         </select>
 
-                        <small asp-validation-for="City"></small>
+                        <span asp-validation-for="City" class="text-danger small"></span>
                     </label>
 
                     <label class="member-kitchen-checkout-field"
@@ -187,7 +187,7 @@
                             <option value="">Önce il seçin</option>
                         </select>
 
-                        <small asp-validation-for="District"></small>
+                        <span asp-validation-for="District" class="text-danger small"></span>
                     </label>
 
                 </div>

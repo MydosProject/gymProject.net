@@ -61,20 +61,20 @@
                 <label class="plan-application-field">
                     <span>Ad Soyad</span>
                     <input asp-for="Input.FullName" autocomplete="name" />
-                    <small asp-validation-for="Input.FullName"></small>
+                    <span asp-validation-for="Input.FullName" class="text-danger small"></span>
                 </label>
 
                 <div class="plan-application-form-grid">
                     <label class="plan-application-field">
                         <span>E-posta</span>
                         <input asp-for="Input.Email" autocomplete="email" />
-                        <small asp-validation-for="Input.Email"></small>
+                        <span asp-validation-for="Input.Email" class="text-danger small"></span>
                     </label>
 
                     <label class="plan-application-field">
                         <span>Telefon</span>
                         <input asp-for="Input.PhoneNumber" autocomplete="tel" />
-                        <small asp-validation-for="Input.PhoneNumber"></small>
+                        <span asp-validation-for="Input.PhoneNumber" class="text-danger small"></span>
                     </label>
                 </div>
 
@@ -83,7 +83,7 @@
                     <label class="plan-application-field">
                         <span>Aile kodu <em>İkinci çocuk için</em></span>
                         <input asp-for="Input.FamilyCode" autocomplete="off" placeholder="İlk çocuk kaydındaki KIDS kodu" />
-                        <small asp-validation-for="Input.FamilyCode"></small>
+                        <span asp-validation-for="Input.FamilyCode" class="text-danger small"></span>
                         <small>İlk çocuk kaydıysa boş bırakın; sistem yeni bir aile kodu üretecektir. İkinci çocukta %25 indirim uygulanır.</small>
                     </label>
                 }
@@ -96,7 +96,7 @@
                     <textarea asp-for="Input.Notes"
                               rows="4"
                               placeholder="Hedefin, uygun olduğun saatler veya eklemek istediklerin"></textarea>
-                    <small asp-validation-for="Input.Notes"></small>
+                    <span asp-validation-for="Input.Notes" class="text-danger small"></span>
                 </label>
 
                 <button type="submit" class="plan-application-submit">

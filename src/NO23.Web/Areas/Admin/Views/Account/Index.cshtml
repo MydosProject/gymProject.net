@@ -99,12 +99,12 @@
                 <label>
                     <span>Ad</span>
                     <input asp-for="Profile.FirstName" autocomplete="given-name" />
-                    <small asp-validation-for="Profile.FirstName"></small>
+                    <span asp-validation-for="Profile.FirstName" class="text-danger small"></span>
                 </label>
                 <label>
                     <span>Soyad</span>
                     <input asp-for="Profile.LastName" autocomplete="family-name" />
-                    <small asp-validation-for="Profile.LastName"></small>
+                    <span asp-validation-for="Profile.LastName" class="text-danger small"></span>
                 </label>
                 <label class="admin-account-field-wide">
                     <span>E-posta</span>
@@ -118,7 +118,7 @@
                     <input asp-for="Profile.PhoneNumber"
                            autocomplete="tel"
                            placeholder="05__ ___ __ __" />
-                    <small asp-validation-for="Profile.PhoneNumber"></small>
+                    <span asp-validation-for="Profile.PhoneNumber" class="text-danger small"></span>
                 </label>
             </div>
 
@@ -152,19 +152,19 @@
                         <span>Mevcut şifre</span>
                         <input asp-for="ChangePassword.CurrentPassword"
                                autocomplete="current-password" />
-                        <small asp-validation-for="ChangePassword.CurrentPassword"></small>
+                        <span asp-validation-for="ChangePassword.CurrentPassword" class="text-danger small"></span>
                     </label>
                     <label class="admin-account-field-wide">
                         <span>Yeni şifre</span>
                         <input asp-for="ChangePassword.NewPassword"
                                autocomplete="new-password" />
-                        <small asp-validation-for="ChangePassword.NewPassword"></small>
+                        <span asp-validation-for="ChangePassword.NewPassword" class="text-danger small"></span>
                     </label>
                     <label class="admin-account-field-wide">
                         <span>Yeni şifre tekrar</span>
                         <input asp-for="ChangePassword.ConfirmPassword"
                                autocomplete="new-password" />
-                        <small asp-validation-for="ChangePassword.ConfirmPassword"></small>
+                        <span asp-validation-for="ChangePassword.ConfirmPassword" class="text-danger small"></span>
                     </label>
                 </div>
 

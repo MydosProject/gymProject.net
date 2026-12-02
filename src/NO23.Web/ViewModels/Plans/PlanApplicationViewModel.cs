@@ -42,7 +42,7 @@ public class PlanApplicationInputViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Telefon alanı zorunludur.")]
-    [Phone(ErrorMessage = "Geçerli bir telefon numarası girmelisin.")]
+    [NO23.Web.Infrastructure.Validation.TurkishPhone]
     [StringLength(40)]
     [Display(Name = "Telefon")]
     public string PhoneNumber { get; set; } = string.Empty;

@@ -75,6 +75,13 @@ public class GuestOrderInputViewModel : IValidatableObject
     public IEnumerable<ValidationResult> Validate(
         ValidationContext validationContext)
     {
+        if (DeliveryDate < DateOnly.FromDateTime(ClubTime.Today))
+        {
+            yield return new ValidationResult(
+                "Teslimat tarihi bugünden önce olamaz.",
+                [nameof(DeliveryDate)]);
+        }
+
         if (DeliveryMethod != OrderDeliveryMethod.AddressDelivery)
         {
             yield break;
