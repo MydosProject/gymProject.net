@@ -128,6 +128,32 @@ public class CalendarInteractiveTests
     }
 
     [Fact]
+    public async Task DropOnTheSameSlot_SavesNothingAndIsNotAChange()
+    {
+        await using var db = Db();
+        var (trainer, member) = await SeedLegacyAsync(db);
+        var personal = new PersonalTrainingCalendarService(db);
+        Assert.True((await personal.CreateAsync(trainer.Id, member.Id, DateTime.UtcNow.AddDays(2), 50, null)).Succeeded);
+        var session = await db.PersonalTrainingSessions.SingleAsync();
+        var group = new ClassSession { StartsAtUtc = DateTime.UtcNow.AddDays(3), GroupClass = new() { Name = "Bootcamp", Trainer = trainer, Capacity = 10, DurationMinutes = 45, IsActive = true } };
+        db.ClassSessions.Add(group);
+        await db.SaveChangesAsync();
+        var mover = new CalendarMoveService(db, personal);
+
+        var samePersonal = await mover.MoveAsync(new() { Kind = CalendarMoveInput.Personal, Id = session.Id, Start = ClubTime.ToLocal(session.StartsAtUtc), DurationMinutes = 50 }, "admin", null);
+        var sameGroup = await mover.MoveAsync(new() { Kind = CalendarMoveInput.Group, Id = group.Id, Start = ClubTime.ToLocal(group.StartsAtUtc) }, "admin", null);
+        var sameForm = await personal.ChangeStatusAsync(trainer.Id, session.Id, PersonalTrainingSessionStatus.Postponed, session.StartsAtUtc, "admin", null);
+
+        Assert.Equal((true, CalendarMoveService.Unchanged, false), samePersonal);
+        Assert.Equal((true, CalendarMoveService.Unchanged, false), sameGroup);
+        Assert.Equal((true, CalendarMoveService.Unchanged), sameForm);
+        Assert.Empty(db.PersonalTrainingSessionHistories);
+        // Another trainer's lesson is still "not found", even when dropped where it is.
+        Assert.False((await mover.MoveAsync(new() { Kind = CalendarMoveInput.Group, Id = group.Id, Start = ClubTime.ToLocal(group.StartsAtUtc) }, "admin", trainer.Id + 100)).Succeeded);
+        Assert.False((await mover.MoveAsync(new() { Kind = CalendarMoveInput.Personal, Id = session.Id, Start = ClubTime.ToLocal(session.StartsAtUtc) }, "admin", trainer.Id + 100)).Succeeded);
+    }
+
+    [Fact]
     public async Task MoveGroup_CanGoToAnotherWeek_ButNotPastParticipantsPackageOrChangeDuration()
     {
         await using var db = Db();

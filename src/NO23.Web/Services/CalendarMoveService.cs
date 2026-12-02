@@ -10,43 +10,49 @@ namespace NO23.Web.Services;
 // a PT lesson is rescheduled like "Tarih / saat değiştir", a group lesson like a one-lesson bulk move.
 public sealed class CalendarMoveService(ApplicationDbContext db, PersonalTrainingCalendarService personal)
 {
-    public async Task<(bool Succeeded, string Message)> MoveAsync(CalendarMoveInput input, string userId, int? trainerScope)
+    public const string Unchanged = "Ders zaten bu zamanda; değişiklik yapılmadı.";
+
+    // Changed is false when the lesson was dropped where it already was: nothing is saved and no one is notified.
+    public async Task<(bool Succeeded, string Message, bool Changed)> MoveAsync(CalendarMoveInput input, string userId, int? trainerScope)
     {
         if (string.IsNullOrWhiteSpace(userId) || input.Id <= 0 || input.Start.Year is < 1900 or > 2100)
-            return (false, "Taşınacak dersi ve yeni zamanı kontrol edin.");
+            return (false, "Taşınacak dersi ve yeni zamanı kontrol edin.", false);
         var startUtc = ClubTime.ToUtc(input.Start);
         if (input.Kind == CalendarMoveInput.Personal)
         {
             var session = await db.PersonalTrainingSessions.AsNoTracking().Where(x => x.Id == input.Id)
                 .Select(x => new { x.TrainerId, x.StartsAtUtc, x.DurationMinutes }).FirstOrDefaultAsync();
             if (session is null || (trainerScope.HasValue && session.TrainerId != trainerScope))
-                return (false, "Ders bulunamadı.");
+                return (false, "Ders bulunamadı.", false);
             var duration = input.DurationMinutes ?? session.DurationMinutes;
+            if (startUtc == session.StartsAtUtc && duration == session.DurationMinutes)
+                return (true, Unchanged, false);
             var note = duration == session.DurationMinutes ? "Takvimde sürükleyerek taşındı"
                 : startUtc == session.StartsAtUtc ? $"Takvimde süre {session.DurationMinutes} → {duration} dk değiştirildi"
                 : $"Takvimde taşındı; süre {session.DurationMinutes} → {duration} dk";
             var result = await personal.ChangeStatusAsync(session.TrainerId, input.Id, PersonalTrainingSessionStatus.Postponed,
                 startUtc, userId, note, duration);
-            if (!result.Succeeded) return result;
+            if (!result.Succeeded) return (false, result.Message, false);
             return startUtc == session.StartsAtUtc
-                ? (true, $"Ders süresi {duration} dakika olarak güncellendi; ders hakkı değişmedi.")
-                : (true, "Ders yeni zamanına taşındı; ders hakkı değişmedi.");
+                ? (true, $"Ders süresi {duration} dakika olarak güncellendi; ders hakkı değişmedi.", true)
+                : (true, "Ders yeni zamanına taşındı; ders hakkı değişmedi.", true);
         }
         if (input.Kind == CalendarMoveInput.Group)
         {
             var group = await db.ClassSessions.AsNoTracking().Where(x => x.Id == input.Id)
-                .Select(x => new { x.GroupClass.DurationMinutes }).FirstOrDefaultAsync();
-            if (group is null) return (false, "Ders bulunamadı.");
+                .Select(x => new { x.StartsAtUtc, x.GroupClass.DurationMinutes, x.GroupClass.TrainerId }).FirstOrDefaultAsync();
+            if (group is null || (trainerScope.HasValue && group.TrainerId != trainerScope)) return (false, "Ders bulunamadı.", false);
             if (input.DurationMinutes.HasValue && input.DurationMinutes != group.DurationMinutes)
-                return (false, "Grup dersinin süresi ders tanımından gelir; takvimden değiştirilemez.");
+                return (false, "Grup dersinin süresi ders tanımından gelir; takvimden değiştirilemez.", false);
+            if (startUtc == group.StartsAtUtc) return (true, Unchanged, false);
             var result = await new CalendarBulkOperationService(db).ApplyAsync(new CalendarBulkInput
             {
                 Operation = CalendarBulkOperation.UpdateTime, Scope = CalendarBulkScope.SelectedLessons, GroupIds = [input.Id],
                 Date = DateOnly.FromDateTime(input.Start), Time = TimeOnly.FromDateTime(input.Start)
             }, userId, trainerScope);
-            return result.Succeeded ? (true, "Grup dersi yeni zamanına taşındı; katılımcıların hakları korundu.") : result;
+            return result.Succeeded ? (true, "Grup dersi yeni zamanına taşındı; katılımcıların hakları korundu.", true) : (false, result.Message, false);
         }
-        return (false, "Bu kayıt takvimden taşınamaz.");
+        return (false, "Bu kayıt takvimden taşınamaz.", false);
     }
 }
 

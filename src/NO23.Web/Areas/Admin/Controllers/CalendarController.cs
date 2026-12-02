@@ -69,8 +69,8 @@ public class CalendarController(ApplicationDbContext db, PersonalTrainingCalenda
     {
         var result = ModelState.IsValid
             ? await new CalendarMoveService(db, personal).MoveAsync(input, User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", null)
-            : (false, "Taşınacak dersi ve yeni zamanı kontrol edin.");
-        if (result.Item1 && notifications is not null) await CalendarMoveNotifier.PublishAsync(db, notifications, input, notifyTrainer: true);
+            : (false, "Taşınacak dersi ve yeni zamanı kontrol edin.", false);
+        if (result.Item3 && notifications is not null) await CalendarMoveNotifier.PublishAsync(db, notifications, input, notifyTrainer: true);
         return Json(new { succeeded = result.Item1, message = result.Item2 });
     }
 

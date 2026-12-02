@@ -264,6 +264,9 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             var duration = durationMinutes ?? session.DurationMinutes;
             if (duration is < 15 or > 240)
                 return (false, "Ders süresi 15–240 dakika arasında olmalıdır.");
+            // Rescheduling to the time and length it already has changes nothing and leaves no history.
+            if (postponedStartsAtUtc.Value == session.StartsAtUtc && duration == session.DurationMinutes)
+                return (true, CalendarMoveService.Unchanged);
 
             var entitlementError = await ValidateEntitlementsAsync(session.MemberProfile,
                 [postponedStartsAtUtc.Value], DateTime.UtcNow, duration,
