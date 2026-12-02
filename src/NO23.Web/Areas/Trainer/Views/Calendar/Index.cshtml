@@ -195,8 +195,9 @@
                         <div class="d-grid gap-3">
                             @foreach (var session in Model.VisibleSessions)
                             {
+                                // A resize on the calendar is saved as a postponement with the same start; only real date changes count here.
                                 var latestPostponement = session.History
-                                    .FirstOrDefault(item => item.Status == PersonalTrainingSessionStatus.Postponed);
+                                    .FirstOrDefault(item => item.Status == PersonalTrainingSessionStatus.Postponed && item.PreviousStartsAtUtc != item.NewStartsAtUtc);
                                 <article class="border rounded-3 p-3" id="session-@session.Id" data-calendar-actions="personal-@session.Id">
                                     @if(session.Status == PersonalTrainingSessionStatus.Scheduled){<label class="d-block small mb-2"><input type="checkbox" name="PersonalIds" value="@session.Id" form="calendar-bulk-form" /> Toplu işlem için dersi seç</label>}
                                     <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
@@ -232,12 +233,13 @@
                                             </div>
                                             @foreach (var history in session.History)
                                             {
+                                                var durationOnly = history.Status == PersonalTrainingSessionStatus.Postponed && history.PreviousStartsAtUtc == history.NewStartsAtUtc;
                                                 <div>
-                                                    <strong>@history.StatusName</strong>
+                                                    <strong>@(durationOnly ? "Süre değiştirildi" : history.StatusName)</strong>
                                                     <div class="text-muted">
                                                         İşlem: @NO23.Web.Services.ClubTime.ToLocal(history.ChangedAtUtc).ToString("dd.MM.yyyy HH:mm")
                                                     </div>
-                                                    @if (history.Status == PersonalTrainingSessionStatus.Postponed)
+                                                    @if (history.Status == PersonalTrainingSessionStatus.Postponed && !durationOnly)
                                                     {
                                                         <div>
                                                             Eski tarih: @NO23.Web.Services.ClubTime.ToLocal(history.PreviousStartsAtUtc).ToString("dd.MM.yyyy HH:mm")<br />
