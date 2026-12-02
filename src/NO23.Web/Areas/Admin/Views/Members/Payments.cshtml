@@ -21,7 +21,7 @@
         <article class="admin-form-card mb-3">
             <h2 class="h5">@order.Description</h2>
             <p>@order.OrderNumber · @ClubTime.ToLocal(order.CreatedAtUtc).ToString("dd.MM.yyyy") · @order.Method.GetDisplayName() · @order.PaymentStatus.GetDisplayName() · @order.Status.GetDisplayName()</p>
-            <p>İndirim öncesi: <strong>@Money(order.Subtotal)</strong> · İndirim: <strong>@Money(order.DiscountAmount)</strong> · Satış tutarı: <strong>@Money(order.Total)</strong></p>
+            <p>İndirim öncesi: <strong>@Money(order.Subtotal)</strong> · İndirim: <strong>@Money(order.DiscountAmount)</strong>@if (order.DeliveryFee > 0) {<text> · Teslimat ücreti: <strong>@Money(order.DeliveryFee)</strong></text>} · Satış tutarı: <strong>@Money(order.Total)</strong></p>
             <p>Tahsil edilen: <strong>@Money(order.Collected)</strong> · Kalan: <strong>@Money(order.Outstanding)</strong></p>
             @if (order.Installments.Count > 0)
             {

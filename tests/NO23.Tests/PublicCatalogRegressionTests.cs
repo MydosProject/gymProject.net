@@ -94,6 +94,25 @@ public class PublicCatalogRegressionTests
     }
 
     [Fact]
+    public async Task DuetSavings_NameTheDuetOptionTheyAreComparedWith()
+    {
+        await using var db = Db();
+        db.ServicePackages.AddRange(ServicePackageSeed.Defaults.Where(x => x.Slug is "pt-flex" or "pt-routine" or "duet-pt"));
+        await db.SaveChangesAsync();
+
+        var packages = await new ServicePackageCatalogService(db).LoadAsync(ServicePackageCategory.PersonalTraining);
+        var duetTwelve = packages.Single(x => x.Slug == "duet-pt").Variants.Single(x => x.Name == "12 Ders · Kişi Başı");
+        var routine = packages.Single(x => x.Slug == "pt-routine").Variants.Single(x => x.Name == "24 Ders");
+        var flexTwelve = packages.Single(x => x.Slug == "pt-flex").Variants.Single(x => x.Name == "12 Ders");
+
+        // 12 × 1.250 (DÜET 8 Ders) − 14.400 = 600 ₺
+        Assert.Contains("600,00", duetTwelve.Savings);
+        Assert.Equal("8 Ders · Kişi Başı birim fiyatına göre", duetTwelve.ComparisonNote);
+        Assert.Equal("FLEX 8 dersin birim fiyatına göre", routine.ComparisonNote);
+        Assert.Equal("FLEX 8 dersin birim fiyatına göre", flexTwelve.ComparisonNote);
+    }
+
+    [Fact]
     public async Task GiftsAndLessonOptions_AppearInCatalogAndApplication()
     {
         await using var db = Db();

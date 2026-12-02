@@ -27,7 +27,11 @@ public class ServicePackageCatalogService(ApplicationDbContext dbContext)
             var featureTexts = package.Features.OrderBy(x => x.DisplayOrder).Select(x => x.Text).ToList();
             var activeVariants = package.Variants.Where(x => x.IsActive &&
                 (category != ServicePackageCategory.KidsClub || x.KidsClassCreditCount == 8)).OrderBy(x => x.DisplayOrder).ToList();
-            var variants = activeVariants.Select(x => Present(x, package.Variants, PtReference(package, regularPtReference))).ToList();
+            var ptReference = PtReference(package, regularPtReference);
+            // DÜET compares with its own smallest option; the other PT packages with FLEX.
+            var ptReferenceLabel = package.Slug == DuetLessons.PackageSlug && ptReference is not null
+                ? $"{ptReference.Name} birim fiyatına göre" : null;
+            var variants = activeVariants.Select(x => Present(x, package.Variants, ptReference, ptReferenceLabel)).ToList();
             // Ambiguous options for the same rights and term remain individually
             // selectable instead of silently choosing one price or entitlement.
             var standardVariants = activeVariants.Where(IsStandardGroupOption)
@@ -62,7 +66,8 @@ public class ServicePackageCatalogService(ApplicationDbContext dbContext)
     }
 
     public static ServicePackageVariantCardViewModel Present(ServicePackageVariant variant,
-        IEnumerable<ServicePackageVariant>? siblings = null, ServicePackageVariant? ptReference = null)
+        IEnumerable<ServicePackageVariant>? siblings = null, ServicePackageVariant? ptReference = null,
+        string? ptReferenceLabel = null)
     {
         var monthly = variant.BillingType == ServicePackageBillingType.MonthlySubscription;
         string? unitPrice = null, savings = null, comparison = null;
@@ -90,7 +95,7 @@ public class ServicePackageCatalogService(ApplicationDbContext dbContext)
                     IsValidityNotShorter(variant, ptReference))
                 {
                     referenceTotal = ptReference.TotalPrice / ptReference.PersonalTrainingSessionCount * variant.PersonalTrainingSessionCount;
-                    comparison = $"FLEX {ptReference.PersonalTrainingSessionCount} dersin birim fiyatına göre";
+                    comparison = ptReferenceLabel ?? $"FLEX {ptReference.PersonalTrainingSessionCount} dersin birim fiyatına göre";
                 }
             }
             else if (!monthly && LessonCount(variant) > 0)

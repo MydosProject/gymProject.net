@@ -20,6 +20,7 @@ public class MemberPaymentOrderViewModel
     public decimal Total { get; init; }
     public decimal Subtotal { get; init; }
     public decimal DiscountAmount { get; init; }
+    public decimal DeliveryFee { get; init; }
     public PaymentMethod Method { get; init; }
     public PaymentStatus PaymentStatus { get; init; }
     public OrderStatus Status { get; init; }

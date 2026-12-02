@@ -87,6 +87,24 @@ public class ClassReservationService(ApplicationDbContext dbContext)
             return ReservationResult.Fail(byStaff ? "Üye bu derse zaten kayıtlı." : "Bu derse zaten rezervasyonun var.");
         }
 
+        // The member cannot be in two places: no one-to-one lesson or other group booking in the same slot.
+        var sessionEnd = session.StartsAtUtc.AddMinutes(session.GroupClass.DurationMinutes);
+        var lesson = await dbContext.PersonalTrainingSessions.AsNoTracking()
+            .Where(item => item.MemberProfileId == profile.Id && item.Status == PersonalTrainingSessionStatus.Scheduled &&
+                item.StartsAtUtc < sessionEnd && item.StartsAtUtc.AddMinutes(item.DurationMinutes) > session.StartsAtUtc)
+            .OrderBy(item => item.StartsAtUtc)
+            .Select(item => new { item.StartsAtUtc, item.DurationMinutes, TrainerName = item.Trainer.FirstName + " " + item.Trainer.LastName })
+            .FirstOrDefaultAsync();
+        if (lesson is not null)
+            return ReservationResult.Fail(byStaff
+                ? CalendarConflictText.MemberLesson(lesson.StartsAtUtc, lesson.DurationMinutes, lesson.TrainerName)
+                : $"{CalendarConflictText.Span(lesson.StartsAtUtc, lesson.DurationMinutes)} arasında {lesson.TrainerName.Trim()} ile birebir dersin var.");
+        var booking = (await MemberGroupBookings.ListAsync(dbContext, profile.Id, session.StartsAtUtc, sessionEnd, session.Id)).FirstOrDefault();
+        if (booking is not null)
+            return ReservationResult.Fail(byStaff
+                ? CalendarConflictText.MemberGroupBooking(booking.StartsAtUtc, booking.DurationMinutes, booking.ClassName)
+                : $"{CalendarConflictText.Span(booking.StartsAtUtc, booking.DurationMinutes)} arasında \"{booking.ClassName}\" dersine rezervasyonun var.");
+
         var activeReservationCount = session.Reservations.Count(reservation =>
             reservation.Status == ClassReservationStatus.Reserved);
         var capacity = session.CapacityOverride ?? session.GroupClass.Capacity;

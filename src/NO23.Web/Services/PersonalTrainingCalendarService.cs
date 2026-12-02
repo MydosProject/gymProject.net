@@ -340,6 +340,8 @@ public partial class PersonalTrainingCalendarService(ApplicationDbContext dbCont
             .ToListAsync();
         if (overlapping.FirstOrDefault(item => item.MemberProfileId == memberProfileId) is { } own)
             return CalendarConflictText.MemberLesson(own.StartsAtUtc, own.DurationMinutes, own.TrainerName);
+        if (await MemberGroupBookings.ClashAsync(dbContext, memberProfileId, start, durationMinutes) is { } booked)
+            return booked;
         if (overlapping.Count > 0)
         {
             var duetMembers = await DuetLessons.MemberIdsAsync(dbContext,

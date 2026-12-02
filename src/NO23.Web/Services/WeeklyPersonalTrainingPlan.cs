@@ -157,6 +157,7 @@ public partial class PersonalTrainingCalendarService
             .Where(x => x.ScheduledTrainerId == trainerId && x.ScheduleStatus == AppointmentScheduleStatus.Scheduled &&
                 x.ScheduledAtUtc >= windowStart && x.ScheduledAtUtc < windowEnd)
             .Select(x => new { x.ScheduledAtUtc, x.DurationMinutes }).ToListAsync();
+        var bookings = await MemberGroupBookings.ListAsync(dbContext, member.Id, windowStart, windowEnd);
         foreach (var start in plan.Starts)
         {
             var finish = start.AddMinutes(input.DurationMinutes);
@@ -164,6 +165,8 @@ public partial class PersonalTrainingCalendarService
             var when = $"{ClubTime.ToLocal(start):dd.MM.yyyy HH:mm} dersi eklenemiyor:";
             if (overlapping.FirstOrDefault(s => s.MemberProfileId == member.Id) is { } own)
                 return Fail($"{when} {CalendarConflictText.MemberLesson(own.StartsAtUtc, own.DurationMinutes, own.TrainerName)} Hiçbir ders eklenmedi.");
+            if (bookings.FirstOrDefault(item => item.Overlaps(start, input.DurationMinutes)) is { } booking)
+                return Fail($"{when} {CalendarConflictText.MemberGroupBooking(booking.StartsAtUtc, booking.DurationMinutes, booking.ClassName)} Hiçbir ders eklenmedi.");
             if (groups.FirstOrDefault(s => s.StartsAtUtc < finish && s.StartsAtUtc.AddMinutes(s.DurationMinutes) > start) is { } group)
                 return Fail($"{when} {CalendarConflictText.TrainerGroupClass(group.StartsAtUtc, group.DurationMinutes, group.Name)} Hiçbir ders eklenmedi.");
             if (appointments.FirstOrDefault(x => x.ScheduledAtUtc < finish && x.ScheduledAtUtc!.Value.AddMinutes(x.DurationMinutes) > start) is { } appointment)

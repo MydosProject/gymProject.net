@@ -13,7 +13,7 @@ public sealed class MemberPaymentHistoryService(ApplicationDbContext db)
         {
             Id = o.Id, MemberId = o.MemberProfileId!.Value, OrderNumber = o.OrderNumber,
             Description = o.Items.OrderBy(i => i.Id).Select(i => i.ProductName).FirstOrDefault() ?? "Sipariş",
-            Total = o.Total, Subtotal = o.Subtotal, DiscountAmount = o.DiscountAmount,
+            Total = o.Total, Subtotal = o.Subtotal, DiscountAmount = o.DiscountAmount, DeliveryFee = o.DeliveryFee,
             Method = o.PaymentMethod, Status = o.Status, PaymentStatus = o.PaymentStatus, CreatedAtUtc = o.CreatedAtUtc,
             OnlinePaidAtUtc = o.PaymentTransactions.Where(p => p.PaymentStatus == PaymentStatus.Paid && p.CompletedAtUtc.HasValue)
                 .OrderByDescending(p => p.CompletedAtUtc).Select(p => p.CompletedAtUtc).FirstOrDefault(),

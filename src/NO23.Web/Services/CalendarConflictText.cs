@@ -19,6 +19,9 @@ public static class CalendarConflictText
     public static string MemberGroupClass(DateTime startUtc, int minutes, string? className) =>
         $"Katılımcının {Span(startUtc, minutes)} arasında {Named(className)}grup dersi rezervasyonu var.";
 
+    public static string MemberGroupBooking(DateTime startUtc, int minutes, string? className) =>
+        $"Üyenin {Span(startUtc, minutes)} arasında {Named(className)}grup dersi rezervasyonu var.";
+
     public static string Appointment(DateTime startUtc, int minutes) =>
         $"Antrenörün {Span(startUtc, minutes)} arasında ön görüşmesi var.";
 
